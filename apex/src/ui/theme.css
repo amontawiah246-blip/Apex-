@@ -1,0 +1,316 @@
+/* ------------------------------------------------------------------------------------------
+ * ApexChart theme: one set of semantic colours for light and dark, plus the shared look of
+ * cards, form controls, grouped lists, sheets and phone screens.
+ * ------------------------------------------------------------------------------------------ */
+:root {
+  --c-page: #f2f2f7;
+  --c-surface: #ffffff;
+  --c-elevated: #ffffff;
+  --c-fill: rgba(118, 118, 128, 0.1);
+  --c-fill-strong: rgba(118, 118, 128, 0.18);
+  --c-line: rgba(60, 60, 67, 0.12);
+  --c-ink: #17171a;
+  --c-ink-2: #5b5b63;
+  --c-ink-3: #8a8a93;
+  --c-accent: #0071e3;
+  --c-accent-strong: #005bb8;
+  --card-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(16, 24, 40, 0.04), 0 8px 24px -12px rgba(16, 24, 40, 0.14);
+  --float-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 24px 60px -16px rgba(16, 24, 40, 0.32), 0 6px 18px -8px rgba(16, 24, 40, 0.16);
+  --scrim: rgba(20, 22, 30, 0.28);
+  --c-sheet: #f2f2f7;
+  color-scheme: light;
+}
+.dark {
+  --c-page: #000000;
+  --c-surface: #1c1c1e;
+  --c-elevated: #2c2c2e;
+  --c-fill: rgba(118, 118, 128, 0.22);
+  --c-fill-strong: rgba(118, 118, 128, 0.36);
+  --c-line: rgba(84, 84, 88, 0.52);
+  --c-ink: #f5f5f7;
+  --c-ink-2: #a1a1a8;
+  --c-ink-3: #76767e;
+  --c-accent: #0a84ff;
+  --c-accent-strong: #409cff;
+  --card-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.06);
+  --float-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 28px 70px -16px rgba(0, 0, 0, 0.75);
+  --scrim: rgba(0, 0, 0, 0.55);
+  --c-sheet: #161618;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-page: var(--c-page);
+  --color-sheet: var(--c-sheet);
+  --color-surface: var(--c-surface);
+  --color-elevated: var(--c-elevated);
+  --color-fill: var(--c-fill);
+  --color-fill-strong: var(--c-fill-strong);
+  --color-line: var(--c-line);
+  --color-ink: var(--c-ink);
+  --color-ink-2: var(--c-ink-2);
+  --color-ink-3: var(--c-ink-3);
+  --color-accent: var(--c-accent);
+  --color-accent-strong: var(--c-accent-strong);
+  --shadow-card: var(--card-shadow);
+  --shadow-float: var(--float-shadow);
+}
+
+/* Softer, continuous-looking corners everywhere. */
+@theme {
+  --radius-sm: 6px;
+  --radius-md: 9px;
+  --radius-lg: 11px;
+  --radius-xl: 14px;
+  --radius-2xl: 20px;
+  --radius-3xl: 28px;
+}
+
+@layer base {
+  /* Form controls that look native to the design in both themes. */
+  select {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 1.75rem !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16' fill='none' stroke='%238a8a93' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6l3-3 3 3M3 10l3 3 3-3'/%3E%3C/svg%3E") !important;
+    background-repeat: no-repeat !important;
+    background-position: right 0.55rem center !important;
+    background-size: 0.7rem 0.95rem !important;
+    cursor: pointer;
+  }
+  option { background: var(--c-elevated); color: var(--c-ink); }
+  input::placeholder, textarea::placeholder { color: var(--c-ink-3); }
+}
+
+input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']),
+select,
+textarea {
+  transition: border-color 0.15s ease, box-shadow 0.2s ease, background-color 0.15s ease;
+}
+input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']):focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: none;
+  border-color: var(--c-accent) !important;
+  box-shadow: 0 0 0 3.5px color-mix(in srgb, var(--c-accent) 22%, transparent);
+}
+
+input[type='checkbox'], input[type='radio'] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin: 0;
+  border-radius: 7px;
+  border: 1.5px solid var(--c-fill-strong);
+  background: var(--c-surface) center / 14px no-repeat;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, scale 0.2s var(--ease-apple);
+}
+input[type='radio'] { border-radius: 999px; }
+input[type='checkbox']:active, input[type='radio']:active { scale: 0.88; }
+input[type='checkbox']:checked, input[type='radio']:checked {
+  border-color: var(--c-accent);
+  background-color: var(--c-accent);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
+}
+
+/* Cards sitting on a page lift off it with a soft shadow (this is what keeps light mode crisp). */
+.ui-card {
+  background: var(--c-surface);
+  border-radius: 20px;
+  box-shadow: var(--card-shadow);
+}
+/* Grouped inset list: rows separated by hairlines that start after the icon. */
+.ui-group { background: var(--c-surface); border-radius: 18px; box-shadow: var(--card-shadow); overflow: hidden; }
+.ui-group > * + * { position: relative; }
+.ui-group > * + *::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: var(--row-inset, 56px);
+  height: 0.5px;
+  background: var(--c-line);
+  pointer-events: none;
+}
+.ui-tile {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 8px;
+  color: #fff;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tile, #0a84ff) 82%, white), var(--tile, #0a84ff));
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.35);
+}
+.ui-section {
+  padding: 0 16px 7px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--c-ink-3);
+}
+.ui-title { font-family: var(--font-display); font-size: 30px; line-height: 1.15; font-weight: 750; letter-spacing: -0.022em; color: var(--c-ink); }
+
+/* Segmented control */
+.ui-seg { display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--c-fill); }
+.ui-seg > button { flex: 1; min-height: 32px; border-radius: 9px; padding: 0 10px; font-size: 13px; font-weight: 600; color: var(--c-ink-2); white-space: nowrap; transition: background-color 0.2s ease, color 0.2s ease, scale 0.2s var(--ease-apple); }
+.ui-seg > button[aria-pressed='true'] { background: var(--c-elevated); color: var(--c-ink); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1), 0 3px 8px -3px rgba(0, 0, 0, 0.18); }
+.dark .ui-seg > button[aria-pressed='true'] { background: #636366; }
+
+/* Press feedback on everything tappable inside sheets and phone screens. */
+.ui-sheet button, .ui-screen button { transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease, scale 0.22s var(--ease-apple); }
+.ui-sheet button:active:not(:disabled), .ui-screen button:active:not(:disabled) { scale: 0.96; }
+
+/* ---- Sheets: bottom sheet on iPhone, floating card on desktop. ---- */
+.ui-scrim { background: var(--scrim) !important; }
+@media (min-width: 600px) and (pointer: fine) {
+  .ui-scrim.ui-scrim { -webkit-backdrop-filter: blur(6px) saturate(120%); backdrop-filter: blur(6px) saturate(120%); }
+}
+.ui-sheet { box-shadow: var(--float-shadow) !important; color: var(--c-ink); }
+@media (min-width: 600px) {
+  .ui-sheet { border-radius: 22px !important; overflow: hidden; border-width: 0 !important; }
+}
+@media (max-width: 599px) {
+  .ui-scrim { align-items: flex-end !important; padding: max(10px, env(safe-area-inset-top)) 0 0 !important; }
+  .ui-sheet {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    border-width: 0 !important;
+    border-radius: 28px 28px 0 0 !important;
+    overflow: hidden;
+    position: relative;
+  }
+  .ui-sheet-in { animation: ui-sheet-in 0.42s var(--ease-apple); }
+  .ui-sheet-full { height: 100% !important; max-height: 100% !important; }
+  .ui-sheet-auto { height: auto !important; max-height: 94dvh !important; }
+  /* grabber */
+  .ui-sheet::after {
+    content: '';
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    width: 38px;
+    height: 5px;
+    margin-left: -19px;
+    border-radius: 999px;
+    background: var(--c-fill-strong);
+    pointer-events: none;
+    z-index: 5;
+  }
+  .ui-sheet > :first-child { padding-top: 18px !important; }
+  [data-sheet-handle] { touch-action: none; }
+}
+@keyframes ui-sheet-in { from { translate: 0 60%; } }
+
+/* ---- iPhone readability ---- */
+@media (max-width: 599px) {
+  .text-\[9px\] { font-size: 10.5px; }
+  .text-\[10px\] { font-size: 11.5px; }
+  .text-\[11px\] { font-size: 12px; }
+  .ui-sheet .text-xs, .ui-screen .text-xs { font-size: 13.5px; line-height: 1.35; }
+  /* 16px stops iOS zooming the page when a field is focused. */
+  input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea { font-size: 16px !important; }
+}
+
+/* ---- Phone screens ---- */
+.ui-screen section, .ui-screen form { flex-shrink: 0; }
+.ui-title-select { padding: 0 1.5rem 0 0 !important; background-position: right center !important; }
+@media (max-width: 599px) { select.ui-title-select { font-size: 30px !important; } }
+.ui-round {
+  display: grid; place-items: center; width: 36px; height: 36px; border-radius: 999px;
+  background: var(--c-surface); color: var(--c-accent); box-shadow: var(--card-shadow);
+}
+.ui-round-accent { background: var(--c-accent); color: #fff; box-shadow: 0 6px 16px -6px var(--c-accent); }
+/* Swipe a row sideways to uncover its actions (native scroll snapping, no scripting). */
+.ui-swipe { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; }
+.ui-swipe-main { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; cursor: pointer; }
+.ui-swipe-actions { display: flex; flex: 0 0 auto; scroll-snap-align: end; }
+.ui-equity {
+  background:
+    radial-gradient(120% 140% at 100% 0%, rgba(120, 220, 255, 0.55), transparent 55%),
+    linear-gradient(145deg, #0a84ff, #3634a3);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.4), 0 18px 36px -18px rgba(37, 56, 190, 0.8);
+}
+
+/* Raised surfaces inside dark sheets need one more step of lightness. */
+.dark .ui-sheet { --c-surface: #232326; }
+.dark .ui-sheet.bg-surface { --c-surface: #1c1c1e; }
+
+.ui-close {
+  display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 999px;
+  background: var(--c-fill); color: var(--c-ink-2);
+}
+.ui-close:hover { background: var(--c-fill-strong); color: var(--c-ink); }
+.ui-search {
+  display: flex; flex: none; align-items: center; gap: 8px; min-height: 40px; padding: 0 13px;
+  border-radius: 13px; background: var(--c-fill);
+}
+.ui-search:focus-within { box-shadow: 0 0 0 2px color-mix(in srgb, var(--c-accent) 55%, transparent); }
+/* A text field that sits inside its own styled box. */
+input.ui-bare, input.ui-bare:focus-visible { border: 0 !important; box-shadow: none !important; outline: none; }
+.ui-color { padding: 0; border: 0; background: transparent; }
+.ui-color::-webkit-color-swatch-wrapper { padding: 0; }
+.ui-color::-webkit-color-swatch { border: 0.5px solid var(--c-line); border-radius: 12px; }
+.ui-color::-moz-color-swatch { border: 0.5px solid var(--c-line); border-radius: 12px; }
+.ui-seg-tabs { margin-bottom: 2px; }
+.ui-seg-tabs > button[aria-selected='true'] { background: var(--c-elevated); color: var(--c-ink); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1), 0 3px 8px -3px rgba(0, 0, 0, 0.18); }
+.dark .ui-seg-tabs > button[aria-selected='true'] { background: #636366; }
+.ui-form label { font-weight: 500; }
+@media (max-width: 599px) {
+  .ui-alert.ui-scrim { align-items: flex-start !important; padding: 18dvh 20px 20px !important; }
+}
+
+/* ---- Trading drawer: a full sheet on iPhone, a docked panel on desktop. ---- */
+@media (min-width: 600px) {
+  .ui-drawer.ui-sheet { border-radius: 0 !important; box-shadow: none !important; border-top-width: 0.5px !important; }
+}
+@media (max-width: 599px) {
+  .ui-drawer-wrap { position: fixed; inset: 0; z-index: 50; display: flex !important; flex-direction: column; justify-content: flex-end; background: var(--scrim); }
+  .ui-drawer.ui-sheet { max-height: 92dvh; }
+  .ui-drawer > .ui-drawer-bar { height: auto; min-height: 66px; padding: 18px 12px 8px !important; }
+  .ui-drawer-bar button { min-height: 34px; }
+  .ui-drawer > .ui-drawer-bar > div:last-child > button { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 999px; background: var(--c-fill); }
+  .ui-paper { overflow-y: auto; padding-bottom: env(safe-area-inset-bottom); }
+  .ui-paper > .ui-ticket { overflow: visible; gap: 10px; padding: 14px 16px 18px; }
+  .ui-ticket button { min-height: 36px; }
+  .ui-ticket input, .ui-ticket select { min-height: 40px; }
+  .ui-ticket button[type='submit'] { min-height: 48px; font-size: 15px; }
+  .ui-paper > .ui-positions { flex: 0 0 auto; min-height: 280px; }
+  .ui-drawer table { min-width: 560px; }
+  .ui-drawer :has(> table) { overflow: auto; }
+}
+@media (max-width: 599px) {
+  .ui-replay.glass::before { border-radius: 22px; }
+}
+.ui-drawer table th { font-weight: 600; letter-spacing: 0.02em; padding-block: 7px; }
+.ui-drawer table td { padding-block: 7px; }
+.ui-drawer table tbody tr + tr { border-top: 0.5px solid var(--c-line); }
+
+/* ---- Menus, popovers and flyouts. ---- */
+.bg-elevated.shadow-xl:not([class*='rounded-t']),
+.bg-elevated.shadow-2xl:not([class*='rounded-t']):not(.ui-sheet),
+.bg-surface.shadow-xl:not([class*='rounded-t']):not(.ui-sheet):not(section) {
+  border-radius: 16px;
+  border-color: transparent;
+  box-shadow: var(--float-shadow);
+}
+.shadow-xl button.w-full:not(.ui-tile) { transition: background-color 0.12s ease; }
+/* Light mode: bordered cards get the same lift as the grouped ones. */
+:root:not(.dark) .bg-surface.border.border-line[class*='rounded-xl'],
+:root:not(.dark) .bg-surface.border.border-line[class*='rounded-2xl'] { border-color: transparent; box-shadow: var(--card-shadow); }
+
+.ui-title-select { field-sizing: content; }
+@media (max-width: 599px) {
+  /* One tidy swipeable strip of filters instead of a ragged wrap. */
+  .ui-filters { flex-wrap: nowrap !important; overflow-x: auto; justify-content: flex-start !important; flex-shrink: 0; scrollbar-width: none; }
+  .ui-filters div:not(.relative) { flex-wrap: nowrap !important; }
+  .ui-filters > div { flex-shrink: 0; }
+  .ui-filters :is(button, select, input) { min-height: 34px; flex-shrink: 0; white-space: nowrap; }
+}
+.dark .ui-card, .dark .ui-group { border: 0; }

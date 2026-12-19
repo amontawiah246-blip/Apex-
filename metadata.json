@@ -1,0 +1,6 @@
+{
+  "name": "ArchiveDock",
+  "description": "Upload, safely extract, inspect, and manage app ZIP archives with automatic stack detection and code browsing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

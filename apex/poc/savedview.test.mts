@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+const store = new Map<string,string>();
+(globalThis as any).localStorage = { getItem:(k:string)=>store.get(k)??null, setItem:(k:string,v:string)=>void store.set(k,v), removeItem:(k:string)=>void store.delete(k) };
+const m = await import('../src/components/chart/lwc/savedView.ts');
+assert.equal(m.getSavedView(), null);
+m.saveView({ barSpacing: 9, rightOffset: 4 });
+assert.deepEqual(m.getSavedView(), { barSpacing: 9, rightOffset: 4 });
+assert.ok(store.get('apex.chartView.v1'));
+m.saveView({ barSpacing: NaN, rightOffset: 1 } as any);
+assert.equal(m.getSavedView()!.barSpacing, 9);
+assert.equal(m.usableOffset(-30, 9, 360), 0);
+assert.equal(m.usableOffset(500, 9, 360), 20);
+assert.equal(m.usableOffset(5, 9, 360), 5);
+m.clearSavedView();
+assert.equal(m.getSavedView(), null); assert.equal(store.size, 0);
+console.log('savedView: all pass');

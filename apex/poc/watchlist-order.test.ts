@@ -1,0 +1,24 @@
+import { groupBySectionRuns, moveWatchlistItem, moveWatchlistItemBefore, watchKey } from '../src/utils/watchlistOrder';
+let pass = 0, fail = 0;
+const ok = (n: string, c: boolean) => { c ? pass++ : fail++; console.log(`${c ? 'PASS' : 'FAIL'} ${n}`); };
+const w = (symbol: string, section: string): any => ({ provider: 'deriv', symbol, displayName: symbol, category: 'forex', precision: 2, section });
+const list = [w('BTC', 'Crypto'), w('ETH', 'Crypto'), w('NAS', 'Indices'), w('SPX', 'Indices'), w('XAU', 'Metals'), w('EUR', 'Forex')];
+const order = (l: any[]) => l.map((x) => x.symbol).join(',');
+
+ok('move to the top', order(moveWatchlistItem(list, 'deriv:XAU', 0)) === 'XAU,BTC,ETH,NAS,SPX,EUR');
+ok('move to the bottom', order(moveWatchlistItem(list, 'deriv:BTC', 5)) === 'ETH,NAS,SPX,XAU,EUR,BTC');
+ok('move down one place', order(moveWatchlistItem(list, 'deriv:ETH', 2)) === 'BTC,NAS,ETH,SPX,XAU,EUR');
+ok('same place returns the same list', moveWatchlistItem(list, 'deriv:ETH', 1) === list);
+ok('unknown symbol is ignored', moveWatchlistItem(list, 'deriv:NOPE', 0) === list);
+ok('does not mutate the original', order(list) === 'BTC,ETH,NAS,SPX,XAU,EUR');
+const gold = moveWatchlistItem(list, 'deriv:XAU', 0);
+ok('moved symbol joins the section of its new neighbour', gold[0].section === 'Crypto');
+ok('moved to the middle of Indices joins Indices', moveWatchlistItem(list, 'deriv:EUR', 3).find((x) => x.symbol === 'EUR')!.section === 'Indices');
+ok('before: XAU before NAS', order(moveWatchlistItemBefore(list, 'deriv:XAU', 'deriv:NAS')) === 'BTC,ETH,XAU,NAS,SPX,EUR');
+ok('before: to the end', order(moveWatchlistItemBefore(list, 'deriv:BTC', null)) === 'ETH,NAS,SPX,XAU,EUR,BTC');
+ok('before: dropping onto itself changes nothing', moveWatchlistItemBefore(list, 'deriv:ETH', 'deriv:NAS') === list);
+ok('grouping keeps normal sections together', groupBySectionRuns(list).map((g) => g.section).join() === 'Crypto,Indices,Metals,Forex');
+const scattered = [w('A', 'X'), w('B', 'Y'), w('C', 'X')];
+ok('grouping respects a scattered order (no forced regrouping)', groupBySectionRuns(scattered).length === 3);
+ok('watchKey format', watchKey(list[0]) === 'deriv:BTC');
+console.log(`\n${pass} passed, ${fail} failed`); if (fail) process.exit(1);

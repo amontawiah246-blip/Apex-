@@ -1,0 +1,6 @@
+{
+  "name": "ApexChart Terminal",
+  "description": "TradingView-grade multi-chart technical analysis, custom indicator scripting, Bar Replay, market screener, and paper trading platform powered by live Binance and Deriv public market feeds.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,15 @@
+import { toDukascopyInstrument } from '../src/utils/dukascopyMap';
+import { dukascopySupports } from '../src/services/dukascopyApi';
+let fail = 0;
+const eq = (a: unknown, b: unknown, m: string) => { if (a !== b) { fail++; console.log('FAIL', m, a, b); } else console.log('ok', m); };
+eq(toDukascopyInstrument('frxXAUUSD'), 'xauusd', 'gold');
+eq(toDukascopyInstrument('frxEURUSD'), 'eurusd', 'eurusd');
+eq(toDukascopyInstrument('BTCUSDT'), 'btcusd', 'btc');
+eq(toDukascopyInstrument('R_100'), null, 'synthetic');
+eq(dukascopySupports('R_100'), false, 'client synthetic');
+eq(dukascopySupports('frxGBPJPY'), true, 'client gbpjpy');
+eq(toDukascopyInstrument('OTC_NDX'), 'usatechidxusd', 'nq');
+eq(toDukascopyInstrument('OTC_GDAXI'), 'deuidxeur', 'dax');
+eq(toDukascopyInstrument('frxBROUSD'), 'brentcmdusd', 'brent');
+eq(dukascopySupports('OTC_NDX'), true, 'client nq');
+process.exit(fail ? 1 : 0);

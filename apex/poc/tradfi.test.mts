@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import { isTradFiContract, tradFiCategory, fetchBinanceTradFiSymbols, fetchBinanceKlines } from '../src/services/binanceApi.ts';
+assert.ok(isTradFiContract({ symbol:'XAUUSDT', quoteAsset:'USDT', status:'TRADING' }));
+assert.ok(isTradFiContract({ symbol:'ZZZUSDT', quoteAsset:'USDT', status:'TRADING', underlyingSubType:['TradFi'] }));
+assert.ok(!isTradFiContract({ symbol:'BTCUSDT', quoteAsset:'USDT', status:'TRADING', underlyingSubType:['PoW'] }));
+assert.ok(!isTradFiContract({ symbol:'XAUUSDT', quoteAsset:'USDT', status:'BREAK' }));
+assert.equal(tradFiCategory('XAU'),'commodities'); assert.equal(tradFiCategory('QQQ'),'indices'); assert.equal(tradFiCategory('DXY'),'forex');
+const calls:string[]=[];
+(globalThis as any).fetch = async (u:string)=>{ calls.push(u);
+  if(u.includes('exchangeInfo')) return {ok:true,json:async()=>({symbols:[{symbol:'XAUUSDT',status:'TRADING',contractType:'PERPETUAL',baseAsset:'XAU',quoteAsset:'USDT',underlyingSubType:['TRADFI'],filters:[{filterType:'PRICE_FILTER',tickSize:'0.01'}]},{symbol:'BTCUSDT',status:'TRADING',contractType:'PERPETUAL',baseAsset:'BTC',quoteAsset:'USDT',underlyingSubType:[]}]})};
+  return {ok:true,json:async()=>[[1,'1','2','0.5','1.5','10',99999999999999,0,0,0,0,0]]}; };
+const l = await fetchBinanceTradFiSymbols();
+assert.equal(l.length,1); assert.equal(l[0].provider,'binancefx'); assert.equal(l[0].category,'commodities');
+const k = await fetchBinanceKlines('XAUUSDT','1h',10,undefined,'futures');
+assert.equal(k.length,1); assert.ok(calls.some(c=>c.startsWith('https://fapi.binance.com/fapi/v1/klines?symbol=XAUUSDT')));
+console.log('tradfi: all pass');

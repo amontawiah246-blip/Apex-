@@ -1,0 +1,113 @@
+/* ------------------------------------------------------------------------------------------
+ * ApexChart "glass" design layer: tokens, floating material, auto-hiding chrome, sheets.
+ * Rules followed: glass only on the control layer (toolbars, docks, sheets), never on glass,
+ * one accent colour, and opaque fallbacks when the system asks for less transparency.
+ * ------------------------------------------------------------------------------------------ */
+:root {
+  --glass-fill: rgba(255, 255, 255, 0.68);
+  --glass-edge: rgba(0, 0, 0, 0.08);
+  --glass-shine: rgba(255, 255, 255, 0.85);
+  --glass-shadow: 0 8px 28px -8px rgba(0, 0, 0, 0.18), 0 1px 3px rgba(0, 0, 0, 0.06);
+  --glass-solid: #ffffff;
+  --sheet-fill: rgba(246, 246, 248, 0.9);
+  --group-fill: #ffffff;
+  --control-fill: rgba(118, 118, 128, 0.14);
+  --separator: rgba(60, 60, 67, 0.16);
+  --ease-apple: cubic-bezier(0.32, 0.72, 0, 1);
+}
+.dark {
+  --glass-fill: rgba(36, 36, 40, 0.62);
+  --glass-edge: rgba(255, 255, 255, 0.11);
+  --glass-shine: rgba(255, 255, 255, 0.09);
+  --glass-shadow: 0 10px 32px -8px rgba(0, 0, 0, 0.65), 0 1px 3px rgba(0, 0, 0, 0.35);
+  --glass-solid: #1c1c1e;
+  --sheet-fill: rgba(28, 28, 30, 0.9);
+  --group-fill: #2c2c2e;
+  --control-fill: rgba(118, 118, 128, 0.26);
+  --separator: rgba(84, 84, 88, 0.55);
+}
+
+/* The material lives on ::before so the element never becomes the containing block for the
+   fixed-position menus and click-away layers rendered inside it. */
+.glass { isolation: isolate; }
+.glass::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--glass-fill);
+  border: 0.5px solid var(--glass-edge);
+  box-shadow: inset 0 0.5px 0 var(--glass-shine), var(--glass-shadow);
+  pointer-events: none;
+}
+/* Doubled class: outranks the global "no blur on phones" rule. Only these few small
+   surfaces blur, which keeps panning smooth. */
+.glass.glass::before {
+  -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+  backdrop-filter: blur(24px) saturate(180%) !important;
+}
+
+/* ---- auto-hiding chrome (toggled with a data attribute: no React re-render while panning) */
+.chrome {
+  transition: opacity 0.32s var(--ease-apple), translate 0.42s var(--ease-apple), visibility 0s;
+}
+[data-chrome='hidden'] .chrome:not(:has(:focus-visible)) {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.22s ease-out, translate 0.32s var(--ease-apple), visibility 0s 0.32s;
+}
+[data-chrome='hidden'] .chrome * { pointer-events: none !important; }
+[data-chrome='hidden'] .chrome-top:not(:has(:focus-visible)) { translate: 0 -16px; }
+[data-chrome='hidden'] .chrome-left:not(:has(:focus-visible)) { translate: -18px 0; }
+[data-chrome='hidden'] .chrome-bottom:not(:has(:focus-visible)) { translate: 0 18px; }
+
+/* Space the chart's own overlays keep clear of the floating pills (single-chart layout). */
+@media (min-width: 600px) {
+  .stage-single { --chrome-top: 58px; --chrome-left: 62px; }
+  .stage-multi { padding: 62px 0 0 62px; }
+}
+
+/* Press feedback */
+.glass button { transition: background-color 0.15s ease, color 0.15s ease, scale 0.18s var(--ease-apple); }
+.glass button:active:not(:disabled) { scale: 0.92; }
+
+/* Shorter laptop screens: tighten the drawing pill so every tool stays reachable. */
+@media (max-height: 760px) {
+  .draw-pill { gap: 0 !important; }
+  .draw-pill button { height: 1.7rem !important; }
+}
+
+html, body { overscroll-behavior: none; }
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .glass::before { background: var(--glass-solid); }
+  .glass.glass::before { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass::before { background: var(--glass-solid); }
+}
+
+/* ---- AI orb ---- */
+.ai-orb { display: grid; place-items: center; color: #fff; isolation: isolate; }
+.ai-orb-ring { position: absolute; inset: 0; border-radius: 9999px; z-index: -1;
+  background: conic-gradient(from 0deg, #4285f4, #9b72f3, #f06bb4, #f5a35c, #4285f4);
+  animation: ai-spin 4s linear infinite; filter: saturate(1.1); }
+.ai-orb::after { content: ''; position: absolute; inset: 2px; border-radius: 9999px; z-index: -1; background: #14151c; }
+.ai-orb-star { animation: ai-pulse 2.2s ease-in-out infinite; }
+@keyframes ai-spin { to { transform: rotate(360deg); } }
+@keyframes ai-pulse { 0%, 100% { transform: scale(1); opacity: .9; } 50% { transform: scale(1.18); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ai-orb-ring, .ai-orb-star { animation: none; } }
+
+/* ---- Prices ---- */
+.price-text { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum' 1, 'zero' 0; letter-spacing: -0.015em; font-weight: 600; transition: color 0.5s ease; }
+.price-pip { opacity: 0.62; }
+.price-text.tick-up { color: #089981; transition: none; }
+.price-text.tick-down { color: #F23645; transition: none; }
+.change-pill { display: inline-block; min-width: 68px; padding: 2px 8px; border-radius: 8px; text-align: right; font-size: 12.5px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.change-pill.up { color: #0a9d84; background: rgba(8, 153, 129, 0.14); }
+.change-pill.down { color: #f23645; background: rgba(242, 54, 69, 0.14); }
+.change-pill.flat { color: var(--c-ink-3); background: var(--c-fill); }
+.dark .change-pill.up { color: #2bd4b4; background: rgba(43, 212, 180, 0.16); }
+.dark .change-pill.down { color: #ff6b78; background: rgba(255, 107, 120, 0.16); }

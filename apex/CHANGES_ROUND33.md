@@ -1,0 +1,9 @@
+# Round 33 – Capital.com live market data + broker label in the watchlist
+- **Capital.com** is a new provider (tab "Capital.com" in the symbol search). Secrets (AI Studio → Secrets): `CAPITAL_API_KEY`, `CAPITAL_IDENTIFIER` (login e-mail), `CAPITAL_PASSWORD` (the API key's custom password); optional `CAPITAL_ACCOUNT_TYPE` (demo/live, default: try live then demo). Setup text: BROKERS_SETUP.md.
+- `server/capital.ts`: session login (auto re-login when the 10-minute session ends, no login hammering after a refused login), full market list (`/markets`, with the navigation tree as fallback), live search, snapshot (day change), candle history in windows (handles weekend gaps and the 1000-candle cap), and one shared streaming connection per 40 epics (up to 5), with reconnect and re-subscribe.
+- `server/brokers.ts`: new routes `/api/broker/:id/search` and `/api/broker/:id/quotes` (one stream for a whole watchlist: snapshot first, then every tick).
+- **Watchlist**: every row now has a small coloured label with its source (Deriv, Capital.com, Binance, Bybit, ...), on desktop and phone, and in the symbol search results. Capital.com (and Pepperstone, IC Markets, FXCM) rows now get live price and day change %. New broker symbols are filed under a heading with the broker's name (before: anything not crypto went under "Deriv Markets").
+- New category **Stocks** (filter in the symbol search).
+- Test: `npm run test:capital` (41 checks against a mock Capital.com server: login, list, search, candles with gaps, session expiry, shared streams, 40-per-connection limit, error texts).
+
+NOT verified: a real Capital.com login. Field names (`marketDetails`, `percentageChange`, `netChange`, error codes) follow Capital.com's public documentation and are read defensively, but only a real demo login proves them. Symbols lists of thousands of markets were only tried with a handful.

@@ -1,25 +1,23 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Activity,
   Crosshair,
   Eraser,
   Eye,
   EyeOff,
-  GitFork,
   Lock,
   Magnet,
   MousePointer,
   Pin,
   Ruler,
-  Shapes,
-  SlidersHorizontal,
+  Search,
   Star,
   Trash2,
-  TrendingUp,
   Unlock,
+  X,
   ZoomIn,
 } from 'lucide-react';
 import type { CursorMode, DrawingToolType } from '../../types/trading';
+import { ToolIcon } from '../icons/ToolIcon';
 import { MobileDrawingsSheet } from './MobileDrawingsSheet';
 
 interface DrawingToolbarProps {
@@ -31,6 +29,7 @@ interface DrawingToolbarProps {
   drawingsLocked: boolean;
   drawingsHidden: boolean;
   favoriteTools: DrawingToolType[];
+  recentTools?: DrawingToolType[];
   showFavoritesFloatingBar?: boolean;
   mobileOpen?: boolean;
   onCloseMobile?: () => void;
@@ -47,18 +46,32 @@ interface DrawingToolbarProps {
   onClearAllDrawings: () => void;
 }
 
+interface ToolDef {
+  id: DrawingToolType;
+  label: string;
+}
+
 interface ToolGroup {
   id: string;
   label: string;
-  icon: React.ReactNode;
-  tools: { id: DrawingToolType; label: string }[];
+  tools: ToolDef[];
 }
+
+export const TOOL_SHORTCUTS: Partial<Record<DrawingToolType, string>> = {
+  trendline: 'Alt+T',
+  hline: 'Alt+H',
+  vline: 'Alt+V',
+  fib_retracement: 'Alt+F',
+  rect: 'Alt+R',
+  long_position: 'Alt+L',
+  short_position: 'Alt+S',
+  brush: 'Alt+B',
+};
 
 const GROUPS: ToolGroup[] = [
   {
     id: 'lines',
     label: 'Lines & Channels',
-    icon: <TrendingUp className="w-4 h-4" />,
     tools: [
       { id: 'trendline', label: 'Trend Line' },
       { id: 'ray', label: 'Ray' },
@@ -83,7 +96,6 @@ const GROUPS: ToolGroup[] = [
   {
     id: 'fib',
     label: 'Fib & Gann',
-    icon: <SlidersHorizontal className="w-4 h-4" />,
     tools: [
       { id: 'fib_retracement', label: 'Fib Retracement' },
       { id: 'fib_extension', label: 'Trend-Based Fib Extension' },
@@ -105,7 +117,6 @@ const GROUPS: ToolGroup[] = [
   {
     id: 'patterns',
     label: 'Patterns & Cycles',
-    icon: <Activity className="w-4 h-4" />,
     tools: [
       { id: 'xabcd', label: 'XABCD Pattern' },
       { id: 'cypher', label: 'Cypher Pattern' },
@@ -126,7 +137,6 @@ const GROUPS: ToolGroup[] = [
   {
     id: 'forecast',
     label: 'Forecast & Volume',
-    icon: <GitFork className="w-4 h-4" />,
     tools: [
       { id: 'long_position', label: 'Long Position (R:R)' },
       { id: 'short_position', label: 'Short Position (R:R)' },
@@ -146,7 +156,6 @@ const GROUPS: ToolGroup[] = [
   {
     id: 'shapes',
     label: 'Shapes & Notes',
-    icon: <Shapes className="w-4 h-4" />,
     tools: [
       { id: 'brush', label: 'Brush' },
       { id: 'highlighter', label: 'Highlighter' },
@@ -180,6 +189,13 @@ const GROUPS: ToolGroup[] = [
   },
 ];
 
+const ALL_TOOLS: (ToolDef & { groupId: string; groupLabel: string })[] = GROUPS.flatMap((g) =>
+  g.tools.map((t) => ({ ...t, groupId: g.id, groupLabel: g.label }))
+);
+const TOOL_MAP = new Map<DrawingToolType, ToolDef & { groupId: string }>(
+  ALL_TOOLS.map((t) => [t.id, t])
+);
+
 export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
   activeTool,
   cursorMode,
@@ -189,6 +205,7 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
   drawingsLocked,
   drawingsHidden,
   favoriteTools,
+  recentTools = [],
   showFavoritesFloatingBar,
   mobileOpen,
   onCloseMobile,
@@ -205,6 +222,7 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
   onClearAllDrawings,
 }) => {
   const [openFlyout, setOpenFlyout] = useState<string | null>(null);
+  const [toolSearch, setToolSearch] = useState('');
   const [confirmClear, setConfirmClear] = useState(false);
   const [localShowFavBar, setLocalShowFavBar] = useState(false);
   const isFavBarShown = showFavoritesFloatingBar ?? localShowFavBar;
@@ -220,28 +238,101 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
     shapes: 'rect',
   });
 
+  // Sync group primary icon when tool changes via keyboard shortcut, mobile sheet, or search
+  useEffect(() => {
+    const entry = TOOL_MAP.get(activeTool);
+    if (!entry) return;
+    setLastToolPerGroup((prev) =>
+      prev[entry.groupId] === activeTool ? prev : { ...prev, [entry.groupId]: activeTool }
+    );
+  }, [activeTool]);
+
+  const searchResults = useMemo(() => {
+    const q = toolSearch.trim().toLowerCase();
+    if (!q) return ALL_TOOLS;
+    return ALL_TOOLS.filter(
+      (t) =>
+        t.label.toLowerCase().includes(q) ||
+        t.id.replace(/_/g, ' ').toLowerCase().includes(q) ||
+        t.groupLabel.toLowerCase().includes(q)
+    );
+  }, [toolSearch]);
+
   const btnBase =
-    'w-8 h-8 flex items-center justify-center rounded-full transition-colors relative shrink-0';
+    'w-8 h-8 flex items-center justify-center rounded-full transition-colors relative shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
   const activeCls = 'bg-accent text-white';
-  const idleCls =
-    'text-ink-2 hover:text-ink hover:bg-fill';
+  const idleCls = 'text-ink-2 hover:text-ink hover:bg-fill';
 
   const pickTool = (tool: DrawingToolType) => {
     onSelectTool(tool);
     setOpenFlyout(null);
+    setToolSearch('');
     onCloseMobile?.();
+  };
+
+  const renderToolRow = (t: ToolDef, groupId?: string) => {
+    const isFav = favoriteTools.includes(t.id);
+    const shortcut = TOOL_SHORTCUTS[t.id];
+    const active = activeTool === t.id;
+    return (
+      <div
+        key={t.id}
+        className={`flex items-center justify-between px-2.5 py-1.5 text-xs transition-colors ${
+          active ? 'text-accent bg-accent/10 font-semibold' : 'text-ink hover:bg-fill'
+        }`}
+      >
+        <button
+          type="button"
+          onClick={() => {
+            if (groupId) {
+              setLastToolPerGroup((prev) => ({ ...prev, [groupId]: t.id }));
+            }
+            pickTool(t.id);
+          }}
+          className="flex-1 flex items-center gap-2 text-left min-w-0 pr-1.5"
+        >
+          <ToolIcon
+            tool={t.id}
+            className={`w-4 h-4 shrink-0 ${active ? 'text-accent' : 'text-ink-2'}`}
+          />
+          <span className="truncate">{t.label}</span>
+        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {shortcut && (
+            <kbd className="text-[10px] font-mono tabular-nums text-ink-3 px-1 py-0.5 rounded bg-fill/80">
+              {shortcut}
+            </kbd>
+          )}
+          <button
+            type="button"
+            aria-label={isFav ? `Unstar ${t.label}` : `Star ${t.label}`}
+            title={isFav ? 'Remove from Favorite Tools' : 'Star Favorite Tool'}
+            onClick={() => onToggleFavoriteTool(t.id)}
+            className={`p-0.5 rounded ${isFav ? 'text-amber-400' : 'text-ink-3 hover:text-amber-400'}`}
+          >
+            <Star className="w-3 h-3" fill={isFav ? 'currentColor' : 'none'} />
+          </button>
+        </div>
+      </div>
+    );
   };
 
   return (
     <>
       {/* Desktop Left Drawing Rail (>=600px) */}
       {/* An open flyout must sit above the click-away layer below, or its tools cannot be picked. */}
-      <aside className={`glass draw-pill hidden min-[600px]:flex absolute left-2.5 top-[62px] ${openFlyout ? 'z-50' : 'z-20'} w-11 flex-col items-center py-2 gap-1 rounded-[22px] select-none`}>
+      <aside
+        aria-label="Drawing toolbar"
+        className={`glass draw-pill hidden min-[600px]:flex absolute left-2.5 top-[62px] ${
+          openFlyout ? 'z-50' : 'z-20'
+        } w-11 flex-col items-center py-2 gap-1 rounded-[22px] select-none`}
+      >
         {/* Cursor & Mode Flyout */}
         <div className="relative">
           <button
             type="button"
-            title={`Cursor (${cursorMode})`}
+            aria-label="Cursor mode"
+            title={`Cursor (${cursorMode}) · Esc to exit drawing`}
             onClick={() => {
               onSelectTool('cursor');
               setOpenFlyout(openFlyout === 'cursor' ? null : 'cursor');
@@ -293,16 +384,99 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
           )}
         </div>
 
+        {/* Quick Tool Search + Recent Tools */}
+        <div className="relative">
+          <button
+            type="button"
+            aria-label="Search drawing tools"
+            title="Find Drawing Tool"
+            onClick={() => {
+              setToolSearch('');
+              setOpenFlyout(openFlyout === 'search' ? null : 'search');
+            }}
+            className={`${btnBase} ${openFlyout === 'search' ? activeCls : idleCls}`}
+          >
+            <Search className="w-3.5 h-3.5" />
+          </button>
+
+          {openFlyout === 'search' && (
+            <div className="absolute left-10 top-0 z-50 w-64 max-h-[70vh] flex flex-col rounded-lg bg-elevated border border-line shadow-xl overflow-hidden">
+              <div className="p-2 border-b border-line flex items-center gap-1.5">
+                <Search className="w-3.5 h-3.5 text-ink-3 shrink-0" />
+                <input
+                  type="text"
+                  autoFocus
+                  value={toolSearch}
+                  onChange={(e) => setToolSearch(e.target.value)}
+                  placeholder="Search drawing tools..."
+                  aria-label="Filter drawing tools"
+                  className="flex-1 min-w-0 bg-transparent text-xs text-ink placeholder:text-ink-3 focus:outline-none"
+                />
+                {toolSearch && (
+                  <button
+                    type="button"
+                    aria-label="Clear tool search"
+                    onClick={() => setToolSearch('')}
+                    className="p-0.5 text-ink-3 hover:text-ink"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+
+              {!toolSearch.trim() && recentTools.length > 0 && (
+                <div className="px-2.5 py-2 border-b border-line">
+                  <div className="text-[10px] font-semibold text-ink-2 mb-1.5">Recent Tools</div>
+                  <div className="flex flex-wrap gap-1">
+                    {recentTools.slice(0, 6).map((rt) => {
+                      const def = TOOL_MAP.get(rt);
+                      if (!def) return null;
+                      return (
+                        <button
+                          key={rt}
+                          type="button"
+                          title={def.label}
+                          onClick={() => pickTool(rt)}
+                          className={`p-1.5 rounded border transition-colors ${
+                            activeTool === rt
+                              ? 'border-accent bg-accent/15 text-accent'
+                              : 'border-line bg-surface/60 text-ink hover:bg-fill'
+                          }`}
+                        >
+                          <ToolIcon tool={rt} className="w-4 h-4" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div className="overflow-y-auto py-1 max-h-[52vh]">
+                {searchResults.length === 0 ? (
+                  <div className="px-3 py-5 text-center text-xs text-ink-3">
+                    No matching drawing tools
+                  </div>
+                ) : (
+                  searchResults.map((t) => renderToolRow(t, t.groupId))
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
         <div className="w-5 h-px bg-fill my-0.5" />
 
         {GROUPS.map((grp) => {
           const groupActive = grp.tools.some((t) => t.id === activeTool);
           const primaryTool = lastToolPerGroup[grp.id] || grp.tools[0].id;
+          const primaryDef = TOOL_MAP.get(primaryTool) ?? grp.tools[0];
+          const primaryShortcut = TOOL_SHORTCUTS[primaryTool];
           return (
             <div key={grp.id} className="relative">
               <button
                 type="button"
-                title={grp.label}
+                aria-label={grp.label}
+                title={`${grp.label} · ${primaryDef.label}${primaryShortcut ? ` (${primaryShortcut})` : ''}`}
                 onClick={() => {
                   if (openFlyout === grp.id) {
                     setOpenFlyout(null);
@@ -313,47 +487,16 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
                 }}
                 className={`${btnBase} ${groupActive ? activeCls : idleCls}`}
               >
-                {grp.icon}
+                <ToolIcon tool={primaryTool} className="w-[18px] h-[18px]" />
                 <span className="absolute bottom-0.5 right-0.5 w-1 h-1 border-r border-b border-current opacity-70" />
               </button>
 
               {openFlyout === grp.id && (
-                <div className="absolute left-10 top-0 z-50 w-56 max-h-[68vh] overflow-y-auto py-1.5 rounded-lg bg-elevated border border-line shadow-xl">
+                <div className="absolute left-10 top-0 z-50 w-64 max-h-[68vh] overflow-y-auto py-1.5 rounded-lg bg-elevated border border-line shadow-xl">
                   <div className="px-3 py-1 text-[10px] font-semibold text-ink-2">
                     {grp.label}
                   </div>
-                  {grp.tools.map((t) => {
-                    const isFav = favoriteTools.includes(t.id);
-                    return (
-                      <div
-                        key={t.id}
-                        className={`flex items-center justify-between px-3 py-1.5 text-xs transition-colors ${
-                          activeTool === t.id
-                            ? 'text-accent bg-accent/10 font-semibold'
-                            : 'text-ink hover:bg-fill'
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setLastToolPerGroup((prev) => ({ ...prev, [grp.id]: t.id }));
-                            pickTool(t.id);
-                          }}
-                          className="flex-1 text-left truncate pr-2"
-                        >
-                          {t.label}
-                        </button>
-                        <button
-                          type="button"
-                          title={isFav ? 'Remove from Favorite Tools' : 'Star Favorite Tool'}
-                          onClick={() => onToggleFavoriteTool(t.id)}
-                          className={`p-0.5 ${isFav ? 'text-amber-400' : 'text-ink-3 hover:text-amber-400'}`}
-                        >
-                          <Star className="w-3 h-3" fill={isFav ? 'currentColor' : 'none'} />
-                        </button>
-                      </div>
-                    );
-                  })}
+                  {grp.tools.map((t) => renderToolRow(t, grp.id))}
                 </div>
               )}
             </div>
@@ -362,6 +505,7 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
 
         <button
           type="button"
+          aria-label="Measure"
           title="Measure (Price & Time Ruler — or Shift+Drag)"
           onClick={() => pickTool('ruler')}
           className={`${btnBase} ${activeTool === 'ruler' ? activeCls : idleCls}`}
@@ -371,6 +515,7 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
 
         <button
           type="button"
+          aria-label="Zoom In Box"
           title="Zoom In Box"
           onClick={() => pickTool('zoom_in')}
           className={`${btnBase} ${activeTool === 'zoom_in' ? activeCls : idleCls}`}
@@ -384,7 +529,8 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
         <div className="relative">
           <button
             type="button"
-            title={`Magnet: ${magnetStrength.toUpperCase()} (Click to cycle, right-click for indicator snap)`}
+            aria-label={`Magnet mode (${magnetStrength})`}
+            title={`Magnet: ${magnetStrength.toUpperCase()} (M to cycle, right-click for indicator snap)`}
             onClick={onCycleMagnet}
             onContextMenu={(e) => {
               e.preventDefault();
@@ -418,6 +564,7 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
 
         <button
           type="button"
+          aria-label="Stay in Drawing Mode"
           title="Stay in Drawing Mode"
           onClick={onToggleStayInDrawing}
           className={`${btnBase} ${stayInDrawingMode ? 'text-accent bg-accent/15' : idleCls}`}
@@ -427,6 +574,7 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
 
         <button
           type="button"
+          aria-label={drawingsLocked ? 'Unlock All Drawings' : 'Lock All Drawings'}
           title={drawingsLocked ? 'Unlock All Drawings' : 'Lock All Drawings'}
           onClick={onToggleLockAll}
           className={`${btnBase} ${drawingsLocked ? 'text-accent bg-accent/15' : idleCls}`}
@@ -436,6 +584,7 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
 
         <button
           type="button"
+          aria-label={drawingsHidden ? 'Show All Drawings' : 'Hide All Drawings'}
           title={drawingsHidden ? 'Show All Drawings' : 'Hide All Drawings'}
           onClick={onToggleHideAll}
           className={`${btnBase} ${drawingsHidden ? 'text-accent bg-accent/15' : idleCls}`}
@@ -445,6 +594,7 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
 
         <button
           type="button"
+          aria-label="Eraser"
           title="Eraser"
           onClick={() => pickTool('eraser')}
           className={`${btnBase} ${activeTool === 'eraser' ? activeCls : idleCls}`}
@@ -454,6 +604,7 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
 
         <button
           type="button"
+          aria-label="Remove All Drawings"
           title="Remove All Drawings"
           onClick={() => setConfirmClear(true)}
           className={`${btnBase} text-slate-500 hover:text-[#F23645] hover:bg-[#F23645]/10`}
@@ -463,6 +614,7 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
 
         <button
           type="button"
+          aria-label="Toggle Floating Favorite Tools Strip"
           title="Toggle Floating Favorite Tools Strip"
           onClick={toggleFavBar}
           className={`${btnBase} mt-auto ${isFavBarShown ? 'text-amber-400 bg-amber-400/10' : idleCls}`}
@@ -476,6 +628,7 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
         open={!!mobileOpen}
         activeTool={activeTool}
         favoriteTools={favoriteTools}
+        recentTools={recentTools}
         magnetStrength={magnetStrength}
         stayInDrawingMode={stayInDrawingMode}
         drawingsLocked={drawingsLocked}
@@ -496,6 +649,9 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
       {/* Clear All Confirmation Modal */}
       {confirmClear && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Remove all drawings confirmation"
           className="ui-scrim ui-alert fixed inset-0 z-50 flex items-center justify-center p-3"
           onClick={() => setConfirmClear(false)}
         >

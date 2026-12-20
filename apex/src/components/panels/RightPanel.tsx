@@ -3,31 +3,28 @@ import { providerLabel, subscribeBrokerQuotes } from '../../services/brokerApi';
 import { ProviderBadge } from '../ui/ProviderBadge';
 import { ChangePill, PriceText } from '../ui/PriceText';
 import {
-  ArrowDown,
-  ArrowUp,
   Bell,
   BookOpen,
   Edit3,
-  Eye,
-  EyeOff,
   FileSpreadsheet,
   Flag,
   FolderPlus,
   Gauge,
   Layers,
   List,
-  Lock,
   Plus,
   Trash2,
-  Unlock,
   X,
 } from 'lucide-react';
+import { ObjectTreePanel } from './ObjectTreePanel';
 import { groupBySectionRuns, moveWatchlistItemBefore, watchKey } from '../../utils/watchlistOrder';
 import type {
   AlertTriggerEntry,
   Bar,
   ChartSlotConfig,
   ChartTimezone,
+  DrawingGroup,
+  DrawingObject,
   OrderBookSnapshot,
   PriceAlert,
   ProviderId,
@@ -83,6 +80,10 @@ interface RightPanelProps {
   onDeleteAlert: (id: string) => void;
   onClearAlertHistory: () => void;
   onUpdateSlot: (patch: Partial<ChartSlotConfig>) => void;
+  onCommitDrawings?: (drawings: DrawingObject[], groups?: DrawingGroup[]) => void;
+  selectedDrawingIds?: string[];
+  onSelectDrawingIds?: (ids: string[]) => void;
+  onOpenDrawingSettings?: (drawingId: string) => void;
   onPickOrderBookPrice: (price: number) => void;
   onOpenSymbolDetail?: (item: Pick<SymbolInfo, 'provider' | 'symbol' | 'displayName' | 'precision' | 'category'>) => void;
   requestedTab?: RightTab;
@@ -134,6 +135,10 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   onDeleteAlert,
   onClearAlertHistory,
   onUpdateSlot,
+  onCommitDrawings,
+  selectedDrawingIds = [],
+  onSelectDrawingIds,
+  onOpenDrawingSettings,
   onPickOrderBookPrice,
   onOpenSymbolDetail,
   requestedTab,
@@ -382,14 +387,6 @@ export const RightPanel: React.FC<RightPanelProps> = ({
     setDragKey(null);
     setDropAt(null);
   };
-
-  const sortedDrawings = useMemo(
-    () =>
-      [...activeSlot.drawings].sort(
-        (a, b) => (b.z ?? 0) - (a.z ?? 0)
-      ),
-    [activeSlot.drawings]
-  );
 
   const tabItems = [
     { id: 'watchlist' as const, icon: <List className="w-4 h-4" />, label: 'Watchlist' },
@@ -1064,164 +1061,20 @@ export const RightPanel: React.FC<RightPanelProps> = ({
         )}
 
         {tab === 'objects' && (
-          <div className="p-2.5 space-y-3">
-            <div>
-              <div className="text-[10px] font-semibold text-ink-2 mb-1.5">
-                Indicators ({activeSlot.indicators.length})
-              </div>
-              {activeSlot.indicators.length === 0 ? (
-                <div className="text-xs text-ink-3">No indicators active</div>
-              ) : (
-                <div className="space-y-1">
-                  {activeSlot.indicators.map((ind) => (
-                    <div
-                      key={ind.id}
-                      className="flex items-center justify-between px-2 py-1.5 rounded bg-fill text-xs"
-                    >
-                      <span className="truncate text-ink">
-                        {ind.name} ({Object.values(ind.params).join(', ')})
-                      </span>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onUpdateSlot({
-                              indicators: activeSlot.indicators.map((x) =>
-                                x.id === ind.id ? { ...x, visible: !x.visible } : x
-                              ),
-                            })
-                          }
-                          className="text-slate-500 hover:text-ink"
-                        >
-                          {ind.visible ? (
-                            <Eye className="w-3.5 h-3.5" />
-                          ) : (
-                            <EyeOff className="w-3.5 h-3.5" />
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onUpdateSlot({
-                              indicators: activeSlot.indicators.filter((x) => x.id !== ind.id),
-                            })
-                          }
-                          className="text-slate-500 hover:text-[#F23645]"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div>
-              <div className="text-[10px] font-semibold text-ink-2 mb-1.5">
-                Drawings ({activeSlot.drawings.length})
-              </div>
-              {sortedDrawings.length === 0 ? (
-                <div className="text-xs text-ink-3">No drawings placed on this chart</div>
-              ) : (
-                <div className="space-y-1">
-                  {sortedDrawings.map((drw) => (
-                    <div
-                      key={drw.id}
-                      className="flex items-center justify-between px-2 py-1.5 rounded bg-fill text-xs"
-                    >
-                      <div className="flex items-center gap-1.5 truncate pr-2">
-                        <span
-                          className="w-2.5 h-2.5 rounded-sm shrink-0"
-                          style={{ backgroundColor: drw.style.color }}
-                        />
-                        <span className="truncate text-ink capitalize">
-                          {drw.text || drw.type.replace(/_/g, ' ')}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          title="Bring Forward"
-                          onClick={() =>
-                            onUpdateSlot({
-                              drawings: activeSlot.drawings.map((x) =>
-                                x.id === drw.id ? { ...x, z: (x.z ?? 0) + 1 } : x
-                              ),
-                            })
-                          }
-                          className="text-ink-3 hover:text-ink"
-                        >
-                          <ArrowUp className="w-3 h-3" />
-                        </button>
-                        <button
-                          type="button"
-                          title="Send Back"
-                          onClick={() =>
-                            onUpdateSlot({
-                              drawings: activeSlot.drawings.map((x) =>
-                                x.id === drw.id ? { ...x, z: (x.z ?? 0) - 1 } : x
-                              ),
-                            })
-                          }
-                          className="text-ink-3 hover:text-ink"
-                        >
-                          <ArrowDown className="w-3 h-3" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onUpdateSlot({
-                              drawings: activeSlot.drawings.map((x) =>
-                                x.id === drw.id ? { ...x, locked: !x.locked } : x
-                              ),
-                            })
-                          }
-                          className="text-slate-500 hover:text-ink"
-                        >
-                          {drw.locked ? (
-                            <Lock className="w-3.5 h-3.5" />
-                          ) : (
-                            <Unlock className="w-3.5 h-3.5" />
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onUpdateSlot({
-                              drawings: activeSlot.drawings.map((x) =>
-                                x.id === drw.id
-                                  ? { ...x, visible: x.visible === false ? true : false }
-                                  : x
-                              ),
-                            })
-                          }
-                          className="text-slate-500 hover:text-ink"
-                        >
-                          {drw.visible === false ? (
-                            <EyeOff className="w-3.5 h-3.5" />
-                          ) : (
-                            <Eye className="w-3.5 h-3.5" />
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onUpdateSlot({
-                              drawings: activeSlot.drawings.filter((x) => x.id !== drw.id),
-                            })
-                          }
-                          className="text-slate-500 hover:text-[#F23645]"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
+          <ObjectTreePanel
+            slot={activeSlot}
+            selectedDrawingIds={selectedDrawingIds}
+            onSelectDrawingIds={(ids) => onSelectDrawingIds?.(ids)}
+            onUpdateSlot={onUpdateSlot}
+            onCommitDrawings={(drawings, drawingGroups) => {
+              if (onCommitDrawings) {
+                onCommitDrawings(drawings, drawingGroups);
+              } else {
+                onUpdateSlot({ drawings, ...(drawingGroups !== undefined ? { drawingGroups } : {}) });
+              }
+            }}
+            onOpenDrawingSettings={onOpenDrawingSettings}
+          />
         )}
       </div>
     </div>
@@ -1235,6 +1088,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
           <button
             key={t.id}
             type="button"
+            aria-label={t.label}
             title={t.label}
             onClick={() => {
               if (tab === t.id && !collapsed) onToggleCollapse();

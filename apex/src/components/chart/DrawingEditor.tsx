@@ -64,8 +64,8 @@ interface DrawingEditorProps {
   precision: number;
   timezone: ChartTimezone;
   lastBar: Bar | null;
-  /** Bumped (for this drawing) when it is double-tapped, to open its settings. */
-  settingsRequest?: { id: string; count: number } | null;
+  /** Bumped (for this drawing) when it is double-tapped or opened from context menu/Object Tree. */
+  settingsRequest?: { id: string; count: number; tab?: SettingsTab } | null;
   onSettingsRequestHandled?: () => void;
   onChange: (next: DrawingObject) => void;
   onPreview: (next: DrawingObject | null) => void;
@@ -133,7 +133,7 @@ export const DrawingEditor: React.FC<DrawingEditorProps> = ({
     if (settingsRequest?.id !== drawing.id) return;
     setMenu(null);
     setSheet(null);
-    setSettings({});
+    setSettings({ tab: settingsRequest.tab });
     onSettingsRequestHandled?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settingsRequest]);
@@ -566,10 +566,10 @@ export const DrawingEditor: React.FC<DrawingEditorProps> = ({
       <div
         ref={barRef}
         onPointerDown={(e) => e.stopPropagation()}
-        className="absolute left-1/2 top-2 z-30 flex flex-col items-center text-[13px] text-ink"
+        className="absolute left-1/2 top-[calc(var(--chrome-top,0px)+8px)] z-30 flex max-w-[calc(100%-12px)] flex-col items-center text-[12.5px] text-ink"
         style={{ transform: `translate(calc(-50% + ${offset.x}px), ${offset.y}px)` }}
       >
-        <div className="flex items-center gap-0.5 whitespace-nowrap rounded-lg border border-line bg-elevated py-0.5 pr-0.5 shadow-lg">
+        <div className="no-scrollbar flex max-w-full items-center gap-0.5 overflow-x-auto whitespace-nowrap rounded-lg border border-line/80 bg-elevated/95 py-0.5 pr-0.5 shadow-md backdrop-blur-xs">
           <div
             aria-label="Move toolbar"
             className="flex h-9 w-5 cursor-grab touch-none items-center justify-center text-ink-3"
@@ -688,7 +688,19 @@ export const DrawingEditor: React.FC<DrawingEditorProps> = ({
               },
               !!drawing.angleLock
             )}
-          {button('Remove', undefined, <Trash2 className={icon} />, () => onRemove(drawing.id))}
+          {button('Duplicate (Ctrl+D)', undefined, <Copy className={icon} />, clone)}
+          {button(
+            drawing.locked ? 'Unlock' : 'Lock',
+            undefined,
+            drawing.locked ? <Unlock className={icon} /> : <Lock className={icon} />,
+            () => onChange({ ...drawing, locked: !drawing.locked }),
+            !!drawing.locked
+          )}
+          {button('Settings', undefined, <Settings className={icon} />, () => {
+            setMenu(null);
+            setSettings({});
+          })}
+          {button('Remove (Del)', undefined, <Trash2 className={icon} />, () => onRemove(drawing.id))}
           {button('More', undefined, <MoreHorizontal className={icon} />, () => {
             setMenu(null);
             setSheet('root');

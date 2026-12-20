@@ -210,9 +210,10 @@ export const DrawingSettingsDialog: React.FC<DrawingSettingsDialogProps> = ({
 
   /* ----------------------------------------------------------------- tabs */
 
-  const lineSwatch = (label: string) => (
+  const lineSwatch = (label: string, disabled = false) => (
     <ColorSwatch
       label={label}
+      disabled={disabled}
       value={style.color}
       onChange={(color) =>
         // A box keeps its background when only the border colour changes.
@@ -240,9 +241,21 @@ export const DrawingSettingsDialog: React.FC<DrawingSettingsDialogProps> = ({
     : 'none';
 
   const styleTab = () => {
+    const nameRow = (
+      <Row label="Name">
+        <input
+          aria-label="Drawing name"
+          value={draft.name ?? ''}
+          placeholder={title}
+          onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value || undefined }))}
+          className={field}
+        />
+      </Row>
+    );
     if (position) {
       return (
         <>
+          {nameRow}
           <Row label="Account size">
             <input aria-label="Account size" inputMode="decimal" value={account} onChange={(e) => setAccount(e.target.value)} className={field} />
           </Row>
@@ -276,6 +289,7 @@ export const DrawingSettingsDialog: React.FC<DrawingSettingsDialogProps> = ({
     }
     return (
       <>
+        {nameRow}
         {spec.emoji && (
           <>
             <div className="grid grid-cols-6 gap-1.5">
@@ -307,7 +321,23 @@ export const DrawingSettingsDialog: React.FC<DrawingSettingsDialogProps> = ({
             </Row>
           </>
         )}
-        {spec.line && <Row label={spec.line}>{lineSwatch(`${spec.line} colour`)}</Row>}
+        {spec.line && (
+          <Row
+            label={
+              spec.line === 'Border' ? (
+                <CheckBox
+                  label="Border"
+                  checked={style.showBorder !== false}
+                  onChange={(showBorder) => setStyle({ showBorder })}
+                />
+              ) : (
+                spec.line
+              )
+            }
+          >
+            {lineSwatch(`${spec.line} colour`, spec.line === 'Border' && style.showBorder === false)}
+          </Row>
+        )}
         {!spec.line && !spec.emoji && spec.widths.length > 0 && (
           <Row label="Line width">
             <OptionSelect
@@ -671,6 +701,9 @@ export const DrawingSettingsDialog: React.FC<DrawingSettingsDialogProps> = ({
       onClick={cancel}
     >
       <form
+        role="dialog"
+        aria-modal="true"
+        aria-label={`${title} Settings`}
         onSubmit={(e) => {
           e.preventDefault();
           onSave(result);

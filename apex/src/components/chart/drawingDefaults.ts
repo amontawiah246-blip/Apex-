@@ -2,8 +2,8 @@ import type { DrawingObject, DrawingStyle } from '../../types/trading';
 
 type Type = DrawingObject['type'];
 
-export const POSITION_PROFIT_COLOR = '#1848CC4F';
-export const POSITION_STOP_COLOR = '#4A4A4A4A';
+export const POSITION_PROFIT_COLOR = '#1D4ED826';
+export const POSITION_STOP_COLOR = '#E11D4824';
 export const UP_COLOR = '#089981';
 export const DOWN_COLOR = '#F23645';
 
@@ -81,7 +81,7 @@ const LOOKS: Partial<Record<Type, Partial<DrawingStyle>>> = {
   // Brushes and shapes
   brush: { color: '#00BCD4', lineWidth: 2 },
   highlighter: { color: '#F59E0B', lineWidth: 16 },
-  rect: tinted('#9C27B0', 0.18),
+  rect: tinted('#2563EB', 0.12),
   rotated_rect: tinted('#4CAF50'),
   circle: tinted('#FF9800'),
   ellipse: tinted('#F23645', 0.16),

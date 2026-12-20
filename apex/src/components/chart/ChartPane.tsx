@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { providerLabel } from '../../services/brokerApi';
 import {
   BarChart2,
@@ -6,14 +6,18 @@ import {
   ChevronUp,
   ChevronsRight,
   Copy,
-  Layers,
-  MoreHorizontal,
-  Trash2,
   Eye,
   EyeOff,
+  FolderMinus,
+  FolderPlus,
+  Layers,
+  Lock,
+  MoreHorizontal,
   RotateCcw,
   Settings2,
   SlidersHorizontal,
+  Trash2,
+  Unlock,
   X,
   ZoomIn,
   ZoomOut,
@@ -42,8 +46,14 @@ import type {
 } from '../../types/trading';
 import { useChartData } from '../../hooks/useChartData';
 import { runPine } from '../../engine/pineRun';
+import { polishPineResults } from '../../engine/visualPolish';
+import { PineTablesOverlay } from './PineTablesOverlay';
 import { DrawingEditor } from './DrawingEditor';
+import { type SettingsTab } from './DrawingSettingsDialog';
 import { getDefaultStyle, rememberLook } from './drawingDefaults';
+import { ChartContextMenu, type ChartContextMenuState } from './ChartContextMenu';
+import { drawingScreenBounds, hitTestTopDrawing, resolveChartCoords } from './chartCoordHelper';
+import { isWholeDrawingTranslation, nextDrawingId, translateDrawing } from '../../utils/drawingOps';
 import { formatCompactNumber, formatPrice, formatSignedPercent } from '../../utils/format';
 import type {
   SubPaneLayoutInfo,
@@ -74,7 +84,7 @@ interface ChartPaneProps {
   /** Double tap on a long/short position drawing: open its trade setup. */
   onOpenPositionTrade?: (drawingId: string) => void;
   /** Asks the pane to open the normal style window of a drawing. */
-  styleRequest?: { id: string; count: number } | null;
+  styleRequest?: { id: string; count: number; tab?: SettingsTab } | null;
   onPineResults?: (slotId: string, results: PineExecutionResult[]) => void;
   positions: PaperPosition[];
   orders: PaperOrder[];
@@ -92,7 +102,23 @@ interface ChartPaneProps {
   onUpdateChartSettings: (next: ChartSettings) => void;
   onAddDrawing: (d: DrawingObject) => void;
   onUpdateDrawing: (d: DrawingObject) => void;
+  onBatchUpdateDrawings?: (nextDrawings: DrawingObject[]) => void;
   onDeleteDrawing: (id: string) => void;
+  selectedDrawingIds?: string[];
+  onSelectDrawingIds?: (ids: string[]) => void;
+  clipboardCount?: number;
+  onCopySelected?: (ids: string[]) => void;
+  onPasteDrawings?: (targetPoint?: AnchorPoint) => void;
+  onDuplicateSelected?: (ids: string[]) => void;
+  onGroupSelected?: (ids: string[]) => void;
+  onUngroupSelected?: (ids: string[]) => void;
+  onToggleLockSelected?: (ids: string[], lock: boolean) => void;
+  onHideSelected?: (ids: string[]) => void;
+  onBringZSelected?: (ids: string[], dir: 'front' | 'back') => void;
+  onRemoveSelected?: (ids: string[]) => void;
+  onToggleLockAll?: () => void;
+  onToggleHideAll?: () => void;
+  onNotify?: (title: string, detail: string) => void;
   onToolUsed: () => void;
   onQuickAlertAtPrice: (price: number) => void;
   onQuickPaperTrade: (side: 'buy' | 'sell', price: number) => void;
@@ -159,7 +185,23 @@ export const ChartPane: React.FC<ChartPaneProps> = ({
   onUpdateChartSettings,
   onAddDrawing,
   onUpdateDrawing,
+  onBatchUpdateDrawings,
   onDeleteDrawing,
+  selectedDrawingIds: controlledSelectedIds,
+  onSelectDrawingIds,
+  clipboardCount = 0,
+  onCopySelected,
+  onPasteDrawings,
+  onDuplicateSelected,
+  onGroupSelected,
+  onUngroupSelected,
+  onToggleLockSelected,
+  onHideSelected,
+  onBringZSelected,
+  onRemoveSelected,
+  onToggleLockAll,
+  onToggleHideAll,
+  onNotify,
   onToolUsed,
   onQuickAlertAtPrice,
   onQuickPaperTrade,
@@ -184,10 +226,27 @@ export const ChartPane: React.FC<ChartPaneProps> = ({
   onSelectionChange,
 }) => {
   const canvasRef = useRef<ChartCanvasHandle>(null);
-  const [selectedDrawingId, setSelectedDrawingId] = useState<string | null>(null);
-  const [settingsRequest, setSettingsRequest] = useState<{ id: string; count: number } | null>(null);
+  const [uncontrolledSelectedIds, setUncontrolledSelectedIds] = useState<string[]>([]);
+  const selectedDrawingIds = controlledSelectedIds ?? uncontrolledSelectedIds;
+  const setSelectedIds = useCallback(
+    (ids: string[]) => {
+      if (onSelectDrawingIds) onSelectDrawingIds(ids);
+      else setUncontrolledSelectedIds(ids);
+    },
+    [onSelectDrawingIds]
+  );
+  const selectedDrawingId = selectedDrawingIds.length > 0 ? selectedDrawingIds[selectedDrawingIds.length - 1] : null;
+  const setSelectedDrawingId = useCallback(
+    (id: string | null) => setSelectedIds(id ? [id] : []),
+    [setSelectedIds]
+  );
+  const [settingsRequest, setSettingsRequest] = useState<{ id: string; count: number; tab?: SettingsTab } | null>(null);
+  const [contextMenu, setContextMenu] = useState<ChartContextMenuState | null>(null);
+  const [rangeVersion, setRangeVersion] = useState(0);
   useEffect(() => {
-    if (styleRequest) setSettingsRequest((r) => ({ id: styleRequest.id, count: (r?.count ?? 0) + 1 }));
+    if (styleRequest) {
+      setSettingsRequest((r) => ({ id: styleRequest.id, count: (r?.count ?? 0) + 1, tab: styleRequest.tab }));
+    }
   }, [styleRequest]);
   const [hoverBar, setHoverBar] = useState<Bar | null>(null);
   const [replayHold, setReplayHold] = useState<number | null>(null);
@@ -199,6 +258,20 @@ export const ChartPane: React.FC<ChartPaneProps> = ({
   const [legendExpanded, setLegendExpanded] = useState(true);
   const [legendSelected, setLegendSelected] = useState<string | null>(null);
   const [legendMenu, setLegendMenu] = useState<string | null>(null);
+  const paneRootRef = useRef<HTMLDivElement>(null);
+  const [isCompactPane, setIsCompactPane] = useState(
+    () => (typeof window !== 'undefined' ? window.innerWidth < 600 : false)
+  );
+  useEffect(() => {
+    const el = paneRootRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect?.width;
+      if (w) setIsCompactPane(w < 600);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const [latestHidden, setLatestHidden] = useState(false);
   const [scaleButtons, setScaleButtons] = useState(false);
   const scaleTimerRef = useRef<number | null>(null);
@@ -390,6 +463,33 @@ export const ChartPane: React.FC<ChartPaneProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pineResults, isActive, slot.id]);
 
+  // Pure visual post-processing for SMC/Pine labels, zones, and tables (never alters calculations/signals).
+  const { polishedPineForCanvas, polishedPineTables } = useMemo(() => {
+    if (pineResults.length === 0) {
+      return { polishedPineForCanvas: pineResults, polishedPineTables: [] };
+    }
+    const tail = effectiveBars.slice(-120);
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (const b of tail) {
+      if (b.low < lo) lo = b.low;
+      if (b.high > hi) hi = b.high;
+    }
+    const priceSpan = Number.isFinite(hi - lo) && hi > lo ? hi - lo : undefined;
+    const polished = polishPineResults(pineResults, { isDark, isCompact: isCompactPane, priceSpan });
+    const tables = polished.flatMap((r) => r.drawings?.tables ?? []);
+    // Render tables via PineTablesOverlay below --chrome-top instead of the clipped canvas corner.
+    const forCanvas =
+      tables.length === 0
+        ? polished
+        : polished.map((r) =>
+            r.drawings?.tables?.length
+              ? { ...r, drawings: { ...r.drawings, tables: [] } }
+              : r
+          );
+    return { polishedPineForCanvas: forCanvas, polishedPineTables: tables };
+  }, [pineResults, isDark, isCompactPane, effectiveBars]);
+
   const enabledScripts = useMemo(
     () => customScripts.filter((sc) => sc.enabledOnSlots.includes(slot.id)),
     [customScripts, slot.id]
@@ -418,24 +518,124 @@ export const ChartPane: React.FC<ChartPaneProps> = ({
   );
 
   const selectedDrawing = useMemo(
-    () => slot.drawings.find((d) => d.id === selectedDrawingId) || null,
+    () => (selectedDrawingId ? slot.drawings.find((d) => d.id === selectedDrawingId) || null : null),
     [slot.drawings, selectedDrawingId]
   );
+  const multiSelectedDrawings = useMemo(
+    () => slot.drawings.filter((d) => selectedDrawingIds.includes(d.id) && d.visible !== false),
+    [slot.drawings, selectedDrawingIds]
+  );
 
-  // Delete / Backspace removes the selected drawing.
-  useEffect(() => {
-    if (!selectedDrawing || selectedDrawing.locked) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Delete' && e.key !== 'Backspace') return;
-      const target = e.target as HTMLElement | null;
-      if (target?.closest?.('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return;
-      e.preventDefault();
-      onDeleteDrawing(selectedDrawing.id);
-      setSelectedDrawingId(null);
+  // Sync SVG multi-selection overlay when pane resizes or range shifts.
+  const multiHighlightBoxes = useMemo(() => {
+    if (selectedDrawingIds.length <= 1 || drawingsHidden) return null;
+    const rootEl = paneRootRef.current;
+    const resolved = resolveChartCoords({
+      slotId: slot.id,
+      container: rootEl,
+      bars,
+      timeframe: slot.timeframe,
+      precision: effectivePrecision,
+      isDark,
+      priceScaleMode: slot.priceScaleMode,
+    });
+    if (!rootEl || !resolved) return null;
+    const rootRect = rootEl.getBoundingClientRect();
+    const offsetLeft = resolved.paneRect.left - rootRect.left;
+    const offsetTop = resolved.paneRect.top - rootRect.top;
+    const boxes = multiSelectedDrawings
+      .map((d) => {
+        const b = drawingScreenBounds(d, resolved.mapper);
+        return b ? { id: d.id, ...b } : null;
+      })
+      .filter((x): x is { id: string; x: number; y: number; w: number; h: number } => Boolean(x));
+    return {
+      offsetLeft,
+      offsetTop,
+      width: resolved.paneRect.width,
+      height: resolved.paneRect.height,
+      boxes,
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedDrawing, onDeleteDrawing]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    selectedDrawingIds,
+    multiSelectedDrawings,
+    drawingsHidden,
+    slot.id,
+    slot.timeframe,
+    slot.priceScaleMode,
+    slot.drawings,
+    bars,
+    effectivePrecision,
+    isDark,
+    rangeVersion,
+    syncedTimeWindow,
+  ]);
+
+  const handleCanvasUpdateDrawing = useCallback(
+    (nextD: DrawingObject) => {
+      const prevD = slot.drawings.find((x) => x.id === nextD.id);
+      if (
+        prevD &&
+        selectedDrawingIds.length > 1 &&
+        selectedDrawingIds.includes(nextD.id) &&
+        onBatchUpdateDrawings
+      ) {
+        const delta = isWholeDrawingTranslation(prevD, nextD);
+        if (delta) {
+          const selSet = new Set(selectedDrawingIds);
+          const updated = slot.drawings.map((x) => {
+            if (x.id === nextD.id) return nextD;
+            if (selSet.has(x.id) && !x.locked) return translateDrawing(x, delta.dt, delta.dp);
+            return x;
+          });
+          onBatchUpdateDrawings(updated);
+          return;
+        }
+      }
+      onUpdateDrawing(nextD);
+    },
+    [slot.drawings, selectedDrawingIds, onBatchUpdateDrawings, onUpdateDrawing]
+  );
+
+  // Mobile stationary touch long-press (~500ms) opens ChartContextMenu.
+  const longPressTimerRef = useRef<number | null>(null);
+  const touchPressRef = useRef<{ id: number; sx: number; sy: number } | null>(null);
+  const clearLongPress = useCallback(() => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    touchPressRef.current = null;
+  }, []);
+
+  useEffect(() => {
+    return () => clearLongPress();
+  }, [clearLongPress]);
+
+  const resolveMenuAtPoint = useCallback(
+    (clientX: number, clientY: number): { rawPoint: AnchorPoint | null; hitDrawingId: string | null } => {
+      const resolved = resolveChartCoords({
+        slotId: slot.id,
+        container: paneRootRef.current,
+        bars,
+        timeframe: slot.timeframe,
+        precision: effectivePrecision,
+        isDark,
+        priceScaleMode: slot.priceScaleMode,
+      });
+      if (!resolved) return { rawPoint: null, hitDrawingId: null };
+      const px = clientX - resolved.paneRect.left;
+      const py = clientY - resolved.paneRect.top;
+      if (px < 0 || py < 0 || px > resolved.paneRect.width || py > resolved.paneRect.height) {
+        return { rawPoint: null, hitDrawingId: null };
+      }
+      const rawPoint = resolved.pixelToRaw(px, py);
+      const hit = !drawingsHidden ? hitTestTopDrawing(slot.drawings, px, py, resolved.mapper) : null;
+      return { rawPoint, hitDrawingId: hit?.id ?? null };
+    },
+    [slot.id, slot.timeframe, slot.priceScaleMode, slot.drawings, bars, effectivePrecision, isDark, drawingsHidden]
+  );
 
   const selectedType = selectedDrawing?.type ?? null;
   useEffect(() => {
@@ -530,10 +730,10 @@ export const ChartPane: React.FC<ChartPaneProps> = ({
           e.stopPropagation();
           setLegendSelected(selected ? null : ind.id);
         }}
-        className={`pointer-events-auto flex min-h-[28px] max-w-full cursor-pointer items-center gap-1.5 rounded border px-1.5 text-[11px] text-ink-2 w-fit backdrop-blur-xs ${
+        className={`pointer-events-auto flex min-h-[24px] max-w-full cursor-pointer items-center gap-1.5 rounded border px-1.5 py-0.5 text-[11px] leading-tight text-ink-2 w-fit backdrop-blur-xs transition-colors ${
           selected
-            ? 'border-accent bg-surface'
-            : 'border-transparent bg-surface'
+            ? 'border-accent/80 bg-surface/95 shadow-xs'
+            : 'border-line/40 bg-surface/75 hover:border-line/80'
         }`}
       >
         <span
@@ -597,9 +797,102 @@ export const ChartPane: React.FC<ChartPaneProps> = ({
 
   const scaleLeft = chartSettings.scales.side === 'left';
 
+  const paneInReplay = replayPickingStart || replayCutoffTime !== null;
+
   return (
     <div
-      onPointerDownCapture={onActivate}
+      ref={paneRootRef}
+      onPointerDownCapture={(e) => {
+        onActivate();
+        if ((e.target as Element | null)?.closest?.('[data-chart-ui]')) return;
+
+        // Shift+Click on an existing drawing toggles it in multi-selection without breaking Shift+Drag Ruler.
+        if (
+          e.button === 0 &&
+          e.shiftKey &&
+          (activeTool === 'cursor' || activeTool === 'crosshair') &&
+          !replayPickingStart &&
+          !drawingsHidden
+        ) {
+          const resolved = resolveChartCoords({
+            slotId: slot.id,
+            container: paneRootRef.current,
+            bars,
+            timeframe: slot.timeframe,
+            precision: effectivePrecision,
+            isDark,
+            priceScaleMode: slot.priceScaleMode,
+          });
+          if (resolved) {
+            const px = e.clientX - resolved.paneRect.left;
+            const py = e.clientY - resolved.paneRect.top;
+            if (px >= 0 && py >= 0 && px <= resolved.paneRect.width && py <= resolved.paneRect.height) {
+              const hit = hitTestTopDrawing(slot.drawings, px, py, resolved.mapper);
+              if (hit) {
+                e.stopPropagation();
+                e.preventDefault();
+                const exists = selectedDrawingIds.includes(hit.id);
+                const next = exists
+                  ? selectedDrawingIds.filter((id) => id !== hit.id)
+                  : [...selectedDrawingIds, hit.id];
+                setSelectedIds(next);
+                return;
+              }
+            }
+          }
+        }
+
+        // Touch stationary long-press detection for mobile ChartContextMenu
+        if (e.pointerType !== 'mouse' && !replayPickingStart) {
+          if (!e.isPrimary) {
+            clearLongPress();
+            return;
+          }
+          clearLongPress();
+          const sx = e.clientX;
+          const sy = e.clientY;
+          const pid = e.pointerId;
+          touchPressRef.current = { id: pid, sx, sy };
+          longPressTimerRef.current = window.setTimeout(() => {
+            longPressTimerRef.current = null;
+            if (!touchPressRef.current || touchPressRef.current.id !== pid) return;
+            touchPressRef.current = null;
+            const { rawPoint, hitDrawingId } = resolveMenuAtPoint(sx, sy);
+            if (!rawPoint && !hitDrawingId) return;
+            if (hitDrawingId && !selectedDrawingIds.includes(hitDrawingId)) {
+              setSelectedIds([hitDrawingId]);
+            }
+            setContextMenu({ clientX: sx, clientY: sy, isTouch: true, rawPoint, hitDrawingId });
+          }, 500);
+        }
+      }}
+      onPointerMoveCapture={(e) => {
+        const tp = touchPressRef.current;
+        if (!tp || e.pointerId !== tp.id) return;
+        if (Math.hypot(e.clientX - tp.sx, e.clientY - tp.sy) > 7) {
+          clearLongPress();
+        }
+      }}
+      onPointerUpCapture={clearLongPress}
+      onPointerCancelCapture={clearLongPress}
+      onContextMenu={(e) => {
+        if ((e.target as Element | null)?.closest?.('[data-chart-ui]')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        clearLongPress();
+        onActivate();
+        const { rawPoint, hitDrawingId } = resolveMenuAtPoint(e.clientX, e.clientY);
+        if (hitDrawingId && !selectedDrawingIds.includes(hitDrawingId)) {
+          setSelectedIds([hitDrawingId]);
+        }
+        setContextMenu({
+          clientX: e.clientX,
+          clientY: e.clientY,
+          isTouch: false,
+          rawPoint,
+          hitDrawingId,
+        });
+      }}
       className={`group/pane relative w-full h-full overflow-hidden bg-surface transition-colors ${
         isActive
           ? 'ring-1 ring-inset ring-accent/70'
@@ -614,7 +907,7 @@ export const ChartPane: React.FC<ChartPaneProps> = ({
         }}
         className="absolute z-10 pointer-events-none flex flex-col gap-1 max-w-[calc(100%-96px-var(--chrome-left,0px))]"
       >
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 pointer-events-auto bg-surface backdrop-blur-xs rounded px-1.5 py-0.5 w-fit">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 pointer-events-auto bg-surface/80 border border-line/40 backdrop-blur-xs rounded px-1.5 py-0.5 w-fit">
           {chartSettings.statusLine.showSymbol && (
             <>
               <button
@@ -640,9 +933,17 @@ export const ChartPane: React.FC<ChartPaneProps> = ({
                     e.stopPropagation();
                     onOpenSymbolDetails?.();
                   }}
-                  title={marketClosed ? 'Market presently closed — showing historical bars' : 'Click for Symbol Overview & Technicals'}
-                  className={`inline-flex items-center gap-1 text-[11px] font-medium px-1 rounded hover:bg-fill ${
-                    marketClosed
+                  title={
+                    paneInReplay
+                      ? 'Chart is in Bar Replay mode (isolated from live prices)'
+                      : marketClosed
+                      ? 'Market presently closed — showing historical bars'
+                      : 'Click for Symbol Overview & Technicals'
+                  }
+                  className={`inline-flex items-center gap-1 text-[10.5px] font-semibold px-1.5 py-0.5 rounded transition-colors hover:bg-fill ${
+                    paneInReplay
+                      ? 'text-[#0071E3] dark:text-[#60A5FA] bg-[#0071E3]/10'
+                      : marketClosed
                       ? 'text-amber-500'
                       : status === 'connected'
                       ? 'text-[#089981]'
@@ -653,7 +954,9 @@ export const ChartPane: React.FC<ChartPaneProps> = ({
                 >
                   <span
                     className={`w-1.5 h-1.5 rounded-full ${
-                      marketClosed
+                      paneInReplay
+                        ? 'bg-[#0071E3] dark:bg-[#60A5FA]'
+                        : marketClosed
                         ? 'bg-amber-500'
                         : status === 'connected'
                         ? 'bg-[#089981]'
@@ -662,7 +965,9 @@ export const ChartPane: React.FC<ChartPaneProps> = ({
                         : 'bg-amber-500 animate-pulse'
                     }`}
                   />
-                  {marketClosed
+                  {paneInReplay
+                    ? 'Replay'
+                    : marketClosed
                     ? 'Closed'
                     : status === 'connected'
                     ? 'Live'
@@ -745,8 +1050,10 @@ export const ChartPane: React.FC<ChartPaneProps> = ({
                     e.stopPropagation();
                     setLegendSelected(selected ? null : sc.id);
                   }}
-                  className={`pointer-events-auto flex min-h-[28px] max-w-full w-fit cursor-pointer items-center gap-1.5 rounded border px-1.5 text-[11px] text-ink-2 backdrop-blur-xs ${
-                    selected ? 'border-accent bg-surface' : 'border-transparent bg-surface'
+                  className={`pointer-events-auto flex min-h-[24px] max-w-full w-fit cursor-pointer items-center gap-1.5 rounded border px-1.5 py-0.5 text-[11px] leading-tight text-ink-2 backdrop-blur-xs transition-colors ${
+                    selected
+                      ? 'border-accent/80 bg-surface/95 shadow-xs'
+                      : 'border-line/40 bg-surface/75 hover:border-line/80'
                   }`}
                 >
                   <span className="inline-flex gap-0.5">
@@ -754,7 +1061,7 @@ export const ChartPane: React.FC<ChartPaneProps> = ({
                       <span key={i} className="inline-block h-1.5 w-1.5 rounded-full" style={{ backgroundColor: pl.color }} />
                     ))}
                   </span>
-                  <span className={`truncate font-medium ${selected ? 'max-w-[110px]' : ''} ${res?.error ? 'text-[#F23645]' : 'text-ink'}`}>
+                  <span className={`truncate font-medium ${selected ? 'max-w-[110px]' : isCompactPane ? 'max-w-[180px]' : 'max-w-[280px]'} ${res?.error ? 'text-[#F23645]' : 'text-ink'}`}>
                     {res?.scriptName || sc.name}
                     {res?.error ? ' ⚠' : ''}
                   </span>
@@ -921,34 +1228,225 @@ export const ChartPane: React.FC<ChartPaneProps> = ({
         </div>
       )}
 
-      {/* Floating toolbar for the selected drawing */}
-      {chartCapabilities.drawingEditor && selectedDrawing && selectedDrawing.visible !== false && !drawingsHidden && (
-        <DrawingEditor
-          drawing={selectedDrawing}
-          drawings={slot.drawings}
-          templates={drawingTemplates}
-          timeframe={slot.timeframe}
+      {/* SVG Multi-Selection Dashed Bounds Overlay */}
+      {multiHighlightBoxes && multiHighlightBoxes.boxes.length > 0 && (
+        <svg
+          data-testid="multiselect-overlay"
+          aria-hidden="true"
+          className="pointer-events-none absolute z-15"
+          style={{
+            left: multiHighlightBoxes.offsetLeft,
+            top: multiHighlightBoxes.offsetTop,
+            width: multiHighlightBoxes.width,
+            height: multiHighlightBoxes.height,
+          }}
+          viewBox={`0 0 ${multiHighlightBoxes.width} ${multiHighlightBoxes.height}`}
+        >
+          {multiHighlightBoxes.boxes.map((b) => (
+            <rect
+              key={b.id}
+              x={b.x}
+              y={b.y}
+              width={b.w}
+              height={b.h}
+              rx={4}
+              fill="rgba(41, 98, 255, 0.05)"
+              stroke="#2962FF"
+              strokeWidth={1.25}
+              strokeDasharray="4 3"
+            />
+          ))}
+        </svg>
+      )}
+
+      {/* Multi-Selection Batch Action Bar */}
+      {selectedDrawingIds.length > 1 && !drawingsHidden && (
+        <div
+          data-testid="multiselect-toolbar"
+          data-chart-ui
+          onPointerDown={(e) => e.stopPropagation()}
+          className="absolute left-1/2 top-[calc(var(--chrome-top,0px)+8px)] z-30 -translate-x-1/2 flex max-w-[calc(100%-12px)] items-center gap-1 overflow-x-auto no-scrollbar rounded-lg border border-accent/50 bg-elevated/95 px-2.5 py-1 text-xs text-ink shadow-float backdrop-blur-xs whitespace-nowrap"
+        >
+          <span className="font-semibold text-accent pr-1.5 border-r border-line">
+            {selectedDrawingIds.length} selected
+          </span>
+          <button
+            type="button"
+            title="Group Selection"
+            onClick={() => onGroupSelected?.(selectedDrawingIds)}
+            className="flex items-center gap-1 rounded px-2 py-1 hover:bg-fill"
+          >
+            <FolderPlus className="w-3.5 h-3.5" />
+            Group
+          </button>
+          {multiSelectedDrawings.some((d) => Boolean(d.groupId)) && (
+            <button
+              type="button"
+              title="Ungroup Selection"
+              onClick={() => onUngroupSelected?.(selectedDrawingIds)}
+              className="flex items-center gap-1 rounded px-2 py-1 hover:bg-fill"
+            >
+              <FolderMinus className="w-3.5 h-3.5" />
+              Ungroup
+            </button>
+          )}
+          <button
+            type="button"
+            title="Copy Selected (Ctrl+C)"
+            onClick={() => onCopySelected?.(selectedDrawingIds)}
+            className="flex items-center gap-1 rounded px-2 py-1 hover:bg-fill"
+          >
+            <Copy className="w-3.5 h-3.5" />
+            Copy
+          </button>
+          <button
+            type="button"
+            title="Duplicate Selected (Ctrl+D)"
+            onClick={() => onDuplicateSelected?.(selectedDrawingIds)}
+            className="flex items-center gap-1 rounded px-2 py-1 hover:bg-fill"
+          >
+            <Layers className="w-3.5 h-3.5" />
+            Duplicate
+          </button>
+          <button
+            type="button"
+            title="Lock / Unlock Selected"
+            onClick={() => {
+              const lock = multiSelectedDrawings.some((d) => !d.locked);
+              onToggleLockSelected?.(selectedDrawingIds, lock);
+            }}
+            className="p-1.5 rounded hover:bg-fill"
+          >
+            {multiSelectedDrawings.some((d) => !d.locked) ? (
+              <Lock className="w-3.5 h-3.5" />
+            ) : (
+              <Unlock className="w-3.5 h-3.5" />
+            )}
+          </button>
+          <button
+            type="button"
+            title="Hide Selected"
+            onClick={() => onHideSelected?.(selectedDrawingIds)}
+            className="p-1.5 rounded hover:bg-fill"
+          >
+            <EyeOff className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            title="Delete Selected (Del)"
+            onClick={() => {
+              if (onRemoveSelected) onRemoveSelected(selectedDrawingIds);
+              else selectedDrawingIds.forEach((id) => onDeleteDrawing(id));
+              setSelectedIds([]);
+            }}
+            className="p-1.5 rounded text-[#F23645] hover:bg-[#F23645]/10"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            title="Clear Selection (Esc)"
+            onClick={() => setSelectedIds([])}
+            className="p-1.5 rounded text-ink-3 hover:text-ink hover:bg-fill"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Floating toolbar for single selected drawing */}
+      {chartCapabilities.drawingEditor &&
+        selectedDrawingIds.length === 1 &&
+        selectedDrawing &&
+        selectedDrawing.visible !== false &&
+        !drawingsHidden && (
+          <DrawingEditor
+            drawing={selectedDrawing}
+            drawings={slot.drawings}
+            templates={drawingTemplates}
+            timeframe={slot.timeframe}
+            precision={effectivePrecision}
+            timezone={chartSettings.timezone}
+            settingsRequest={settingsRequest}
+            onSettingsRequestHandled={() => setSettingsRequest(null)}
+            lastBar={effectiveBars[effectiveBars.length - 1] ?? null}
+            onChange={(d) => {
+              rememberLook(d);
+              onUpdateDrawing(d);
+            }}
+            onPreview={(d) => canvasRef.current?.previewDrawing(d)}
+            onStraighten={(d) => canvasRef.current?.straighten(d) ?? d}
+            onClone={(d) => {
+              onAddDrawing(d);
+              setSelectedDrawingId(d.id);
+            }}
+            onRemove={(id) => {
+              onDeleteDrawing(id);
+              setSelectedDrawingId(null);
+            }}
+            onDeselect={() => setSelectedDrawingId(null)}
+            onSaveTemplate={(t) => onSaveDrawingTemplate?.(t)}
+            onDeleteTemplate={(id) => onDeleteDrawingTemplate?.(id)}
+            onAddAlert={onQuickAlertAtPrice}
+            onOpenObjectTree={onOpenObjectTree}
+          />
+        )}
+
+      {/* Right-click / Touch Long-Press Chart & Drawing Context Menu */}
+      {contextMenu && (
+        <ChartContextMenu
+          menu={contextMenu}
           precision={effectivePrecision}
-          timezone={chartSettings.timezone}
-          settingsRequest={settingsRequest}
-          onSettingsRequestHandled={() => setSettingsRequest(null)}
-          lastBar={effectiveBars[effectiveBars.length - 1] ?? null}
-          onChange={(d) => { rememberLook(d); onUpdateDrawing(d); }}
-          onPreview={(d) => canvasRef.current?.previewDrawing(d)}
-          onStraighten={(d) => canvasRef.current?.straighten(d) ?? d}
-          onClone={(d) => {
-            onAddDrawing(d);
-            setSelectedDrawingId(d.id);
+          drawings={slot.drawings}
+          selectedDrawingIds={selectedDrawingIds}
+          hasClipboard={clipboardCount > 0}
+          clipboardCount={clipboardCount}
+          drawingsLocked={drawingsLocked}
+          drawingsHidden={drawingsHidden}
+          onClose={() => setContextMenu(null)}
+          onOpenSettings={(id, tab) => {
+            setSelectedDrawingId(id);
+            setSettingsRequest((r) => ({ id, count: (r?.count ?? 0) + 1, tab }));
           }}
-          onRemove={(id) => {
-            onDeleteDrawing(id);
-            setSelectedDrawingId(null);
+          onCopy={(ids) => onCopySelected?.(ids)}
+          onPaste={(pt) => onPasteDrawings?.(pt)}
+          onDuplicate={(ids) => onDuplicateSelected?.(ids)}
+          onGroup={(ids) => onGroupSelected?.(ids)}
+          onUngroup={(ids) => onUngroupSelected?.(ids)}
+          onToggleLockSelected={(ids, lock) => onToggleLockSelected?.(ids, lock)}
+          onHideSelected={(ids) => onHideSelected?.(ids)}
+          onBringToFront={(ids) => onBringZSelected?.(ids, 'front')}
+          onSendToBack={(ids) => onBringZSelected?.(ids, 'back')}
+          onAddAlertOnDrawing={(drw) => {
+            const p0 = drw.points[0]?.price ?? latestEffectiveBar?.close;
+            if (p0 !== undefined) onQuickAlertAtPrice(p0);
           }}
-          onDeselect={() => setSelectedDrawingId(null)}
-          onSaveTemplate={(t) => onSaveDrawingTemplate?.(t)}
-          onDeleteTemplate={(id) => onDeleteDrawingTemplate?.(id)}
-          onAddAlert={onQuickAlertAtPrice}
-          onOpenObjectTree={onOpenObjectTree}
+          onRemoveSelected={(ids) => {
+            if (onRemoveSelected) onRemoveSelected(ids);
+            else ids.forEach((id) => onDeleteDrawing(id));
+          }}
+          onAddAlertAtPrice={onQuickAlertAtPrice}
+          onAddHLineAtPrice={(price) => {
+            const t = effectiveBars[effectiveBars.length - 1]?.time ?? Date.now();
+            const hline: DrawingObject = {
+              id: nextDrawingId('drw'),
+              type: 'hline',
+              points: [{ time: t, price }],
+              paneId: 'main',
+              style: getDefaultStyle('hline'),
+            };
+            onAddDrawing(hline);
+            setSelectedDrawingId(hline.id);
+          }}
+          onCopyPrice={(priceText) => {
+            void navigator.clipboard?.writeText?.(priceText).catch(() => {});
+            onNotify?.('Price copied', `${slot.displayName}: ${priceText}`);
+          }}
+          onResetView={() => canvasRef.current?.resetView()}
+          onToggleLockAll={() => onToggleLockAll?.()}
+          onToggleHideAll={() => onToggleHideAll?.()}
+          onOpenObjectTree={() => onOpenObjectTree?.()}
+          onOpenChartSettings={() => onOpenChartSettings?.()}
         />
       )}
 
@@ -1023,6 +1521,16 @@ export const ChartPane: React.FC<ChartPaneProps> = ({
         </div>
       )}
 
+      {/* Theme-aware, collapsible Pine tables rendered safely below --chrome-top */}
+      {polishedPineTables.length > 0 && (
+        <PineTablesOverlay
+          tables={polishedPineTables}
+          isDark={isDark}
+          isCompact={isCompactPane}
+          rightOffsetPx={chartSettings.scales?.side === 'left' ? 12 : 68}
+        />
+      )}
+
       {/* Main Canvas */}
       <LightweightChartCanvas
         ref={canvasRef}
@@ -1030,7 +1538,7 @@ export const ChartPane: React.FC<ChartPaneProps> = ({
         bars={bars}
         aggTrades={aggTrades}
         compareSeries={compareSeries}
-        pineResults={pineResults}
+        pineResults={polishedPineForCanvas}
         positions={slotPositions}
         orders={slotOrders}
         alerts={slotAlerts}
@@ -1046,7 +1554,7 @@ export const ChartPane: React.FC<ChartPaneProps> = ({
         selectedDrawingId={selectedDrawingId}
         onSelectDrawing={setSelectedDrawingId}
         onAddDrawing={onAddDrawing}
-        onUpdateDrawing={onUpdateDrawing}
+        onUpdateDrawing={handleCanvasUpdateDrawing}
         onDeleteDrawing={onDeleteDrawing}
         onRequestTextDrawing={(pt, type, paneId) => {
           setEditingDrawingText(null);
@@ -1066,7 +1574,10 @@ export const ChartPane: React.FC<ChartPaneProps> = ({
         syncedCrosshair={syncedCrosshair}
         onCrosshairMove={onCrosshairMove}
         syncedTimeWindow={syncedTimeWindow}
-        onTimeWindowChange={onTimeWindowChange}
+        onTimeWindowChange={(bw, ro) => {
+          setRangeVersion((v) => v + 1);
+          onTimeWindowChange?.(bw, ro);
+        }}
         replayPickingStart={replayPickingStart}
         replayCutoffTime={replayCutoffTime}
         onSelectReplayStart={onSelectReplayStart}

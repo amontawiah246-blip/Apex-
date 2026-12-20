@@ -7,19 +7,29 @@ import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import multer from 'multer';
 import yauzl from 'yauzl';
-import { createServer as createApexViteServer } from './apex/node_modules/vite/dist/node/index.js';
 import dotenv from 'dotenv';
-import { mountSync as mountApexSync } from './apex/serverSync';
-import { dukascopyCandles } from './apex/server/dukascopy';
-import { mountBrokers } from './apex/server/brokers';
-import { mountBybit } from './apex/server/bybit';
 
 dotenv.config();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = Number(process.env.PORT || 3000);
+function parseCliPort(argv: string[]): number {
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--port' && i + 1 < argv.length) {
+      const n = Number(argv[i + 1]);
+      if (Number.isFinite(n) && n > 0) return n;
+    } else if (arg.startsWith('--port=')) {
+      const n = Number(arg.slice('--port='.length));
+      if (Number.isFinite(n) && n > 0) return n;
+    }
+  }
+  return NaN;
+}
+
+const cliPort = parseCliPort(process.argv.slice(2));
+const PORT = Number.isFinite(cliPort) ? cliPort : Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === 'production';
 
 const MAX_UPLOAD_MB = Math.max(1, Number(process.env.MAX_UPLOAD_MB || 250));
@@ -948,11 +958,28 @@ async function startServer(): Promise<void> {
     next();
   });
 
-  // Live ApexChart market-data, broker, and sync APIs
-  mountApexSync(app);
-  app.get('/api/dukascopy/candles', dukascopyCandles);
-  mountBybit(app);
-  mountBrokers(app);
+  // Live ApexChart market-data, broker, and sync APIs (loaded safely so server boots even if optional apex deps are missing)
+  const apexRoot = path.resolve(__dirname, 'apex');
+  const apexModulesDir = path.join(apexRoot, 'node_modules');
+  if (fs.existsSync(apexModulesDir)) {
+    try {
+      const [{ mountSync: mountApexSync }, { dukascopyCandles }, { mountBrokers }, { mountBybit }] =
+        await Promise.all([
+          import('./apex/serverSync'),
+          import('./apex/server/dukascopy'),
+          import('./apex/server/brokers'),
+          import('./apex/server/bybit'),
+        ]);
+      mountApexSync(app);
+      app.get('/api/dukascopy/candles', dukascopyCandles);
+      mountBybit(app);
+      mountBrokers(app);
+    } catch (err) {
+      console.warn('ApexChart optional backend APIs skipped:', err instanceof Error ? err.message : err);
+    }
+  } else {
+    console.warn('apex/node_modules not found; skipping optional live broker/dukascopy APIs.');
+  }
   app.get('/api/ai/providers', (_req, res) => {
     const hasKey = (envName: string) => {
       const k = process.env[envName]?.trim() || '';
@@ -1384,32 +1411,84 @@ async function startServer(): Promise<void> {
     res.json({ deleted: true, id });
   });
 
-  // Mount ApexChart Vite app in dev, or ./apex/dist in production
-  const apexRoot = path.resolve(__dirname, 'apex');
-  if (!isProduction) {
-    const vite = await createApexViteServer({
-      root: apexRoot,
-      configFile: path.join(apexRoot, 'vite.config.ts'),
-      server: { middlewareMode: true, hmr: false },
-      appType: 'spa',
-    });
-    app.use(vite.middlewares);
-  } else {
-    const distDir = path.join(apexRoot, 'dist');
-    app.use(express.static(distDir));
+  // Return JSON 404 for any unmatched /api/* route instead of falling through to SPA HTML
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'API route not found.' });
+  });
+
+  // Mount ApexChart Vite app in dev, or ./apex/dist in production (with no-store HTML headers so preview always shows latest upgrades)
+  const distDir = path.join(apexRoot, 'dist');
+  const apexViteEntry = path.join(apexRoot, 'node_modules/vite/dist/node/index.js');
+
+  app.use((req, res, next) => {
+    if (!req.path.startsWith('/api/') && (req.path === '/' || req.path.endsWith('.html') || !path.extname(req.path))) {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
+    }
+    next();
+  });
+
+  const serveDist = () => {
+    app.use(express.static(distDir, {
+      setHeaders: (res, filePath) => {
+        if (filePath.endsWith('.html')) {
+          res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+        }
+      },
+    }));
     app.get('*', (req, res, next) => {
       if (req.path.startsWith('/api/')) {
         next();
         return;
       }
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
       res.sendFile(path.join(distDir, 'index.html'));
     });
+  };
+
+  let viteServer: { close: () => Promise<void>; middlewares: express.RequestHandler } | null = null;
+  if (!isProduction && fs.existsSync(apexViteEntry)) {
+    const { createServer: createApexViteServer } = await import('./apex/node_modules/vite/dist/node/index.js');
+    viteServer = await createApexViteServer({
+      root: apexRoot,
+      configFile: path.join(apexRoot, 'vite.config.ts'),
+      server: { middlewareMode: true, allowedHosts: true, hmr: false, ws: false, watch: null },
+      appType: 'spa',
+    });
+    app.use(viteServer.middlewares);
+  } else {
+    serveDist();
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  const httpServer = app.listen(PORT, '0.0.0.0', () => {
     console.log(`ApexChart live preview server listening on http://localhost:${PORT}`);
     console.log(`Audit reports available at /api/audit-reports/*`);
   });
+
+  httpServer.on('error', (err) => {
+    console.error('Server failed to bind:', err);
+    process.exit(1);
+  });
+
+  let shuttingDown = false;
+  const shutdown = (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    const forceTimer = setTimeout(() => process.exit(0), 2000);
+    forceTimer.unref();
+    httpServer.close(async () => {
+      try {
+        await viteServer?.close();
+      } catch {
+        // ignore close errors on shutdown
+      }
+      process.exit(0);
+    });
+    void signal;
+  };
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
 startServer().catch((err) => {

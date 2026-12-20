@@ -24,6 +24,7 @@ import type {
   ChartType,
   CursorMode,
   CustomScript,
+  DrawingGroup,
   DrawingObject,
   DrawingToolType,
   IndicatorEntry,
@@ -45,6 +46,15 @@ import type {
 } from './types/trading';
 import type { AnchorPoint, DrawingStyle } from './types/trading';
 import { getDefaultStyle } from './components/chart/drawingDefaults';
+import type { SettingsTab } from './components/chart/DrawingSettingsDialog';
+import {
+  bringZOrder,
+  cloneDrawingsBatch,
+  createDrawingGroup,
+  pushRecentTool,
+  removeDrawingsWithGroupCleanup,
+  ungroupDrawings,
+} from './utils/drawingOps';
 import {
   createEmptyPaperAccount,
   loadWorkspace,
@@ -208,7 +218,7 @@ export default function App() {
   });
   const [aiOpen, setAiOpen] = useState(false);
   const [tradeDrawingId, setTradeDrawingId] = useState<string | null>(null);
-  const [styleRequest, setStyleRequest] = useState<{ id: string; count: number } | null>(null);
+  const [styleRequest, setStyleRequest] = useState<{ id: string; count: number; tab?: SettingsTab } | null>(null);
   const [alertModal, setAlertModal] = useState<{
     open: boolean;
     prefillPrice?: number;
@@ -225,6 +235,10 @@ export default function App() {
   const [selectionBySlot, setSelectionBySlot] = useState<
     Record<string, DrawingObject['type'] | null>
   >({});
+  const [selectedDrawingIdsBySlot, setSelectedDrawingIdsBySlot] = useState<
+    Record<string, string[]>
+  >({});
+  const [clipboardDrawings, setClipboardDrawings] = useState<DrawingObject[]>([]);
   const prevTickValuesRef = useRef<Record<string, number>>({});
   const slotBarsRef = useRef<Record<string, Bar[]>>({});
   const historyLoadersRef = useRef<Record<string, (target: number) => Promise<number | null>>>({});
@@ -241,9 +255,9 @@ export default function App() {
   } | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
-  // Undo / Redo drawing history per slot
-  const [undoStack, setUndoStack] = useState<{ slotId: string; drawings: DrawingObject[] }[]>([]);
-  const [redoStack, setRedoStack] = useState<{ slotId: string; drawings: DrawingObject[] }[]>([]);
+  // Undo / Redo drawing + group history per slot
+  const [undoStack, setUndoStack] = useState<{ slotId: string; drawings: DrawingObject[]; drawingGroups: DrawingGroup[] }[]>([]);
+  const [redoStack, setRedoStack] = useState<{ slotId: string; drawings: DrawingObject[]; drawingGroups: DrawingGroup[] }[]>([]);
 
   const [replaySessions, setReplaySessions] = useState<ReplaySessionMap>({});
   const replaySessionsRef = useRef<ReplaySessionMap>(replaySessions);
@@ -258,6 +272,10 @@ export default function App() {
   undoStackRef.current = undoStack;
   const redoStackRef = useRef(redoStack);
   redoStackRef.current = redoStack;
+  const selectedDrawingIdsRef = useRef(selectedDrawingIdsBySlot);
+  selectedDrawingIdsRef.current = selectedDrawingIdsBySlot;
+  const clipboardDrawingsRef = useRef(clipboardDrawings);
+  clipboardDrawingsRef.current = clipboardDrawings;
 
   // Saving safety: ask the browser not to delete our data when the phone runs low on space, and warn
   // (instead of failing silently) when something could not be written anywhere.
@@ -383,10 +401,15 @@ export default function App() {
   }, []);
 
   const commitDrawingsWithUndo = useCallback(
-    (slotId: string, nextDrawings: DrawingObject[]) => {
+    (slotId: string, nextDrawings: DrawingObject[], nextGroups?: DrawingGroup[]) => {
       const target = workspaceRef.current.slots.find((s) => s.id === slotId);
       if (!target) return;
-      setUndoStack((u) => [...u.slice(-39), { slotId, drawings: target.drawings }]);
+      const curGroups = target.drawingGroups ?? [];
+      const resolvedGroups = nextGroups ?? curGroups;
+      setUndoStack((u) => [
+        ...u.slice(-39),
+        { slotId, drawings: target.drawings, drawingGroups: curGroups },
+      ]);
       setRedoStack([]);
       setWorkspace((prev) => {
         const cur = prev.slots.find((s) => s.id === slotId);
@@ -395,13 +418,20 @@ export default function App() {
         return {
           ...prev,
           slots: prev.slots.map((s) => {
-            if (s.id === slotId) return { ...s, drawings: nextDrawings };
+            if (s.id === slotId) return { ...s, drawings: nextDrawings, drawingGroups: resolvedGroups };
             if (prev.sync.drawings && `${s.provider}:${s.symbol}` === symKey) {
-              return { ...s, drawings: nextDrawings };
+              return { ...s, drawings: nextDrawings, drawingGroups: resolvedGroups };
             }
             return s;
           }),
         };
+      });
+      const validIds = new Set(nextDrawings.map((d) => d.id));
+      setSelectedDrawingIdsBySlot((prev) => {
+        const curIds = prev[slotId];
+        if (!curIds || curIds.every((id) => validIds.has(id))) return prev;
+        const nextIds = curIds.filter((id) => validIds.has(id));
+        return { ...prev, [slotId]: nextIds };
       });
     },
     []
@@ -419,15 +449,38 @@ export default function App() {
     const last = u[u.length - 1];
     const curSlot = workspaceRef.current.slots.find((s) => s.id === last.slotId);
     if (curSlot) {
-      setRedoStack((r) => [...r, { slotId: last.slotId, drawings: curSlot.drawings }]);
+      setRedoStack((r) => [
+        ...r,
+        {
+          slotId: last.slotId,
+          drawings: curSlot.drawings,
+          drawingGroups: curSlot.drawingGroups ?? [],
+        },
+      ]);
     }
     setUndoStack((prev) => prev.slice(0, -1));
-    setWorkspace((prev) => ({
-      ...prev,
-      slots: prev.slots.map((s) =>
-        s.id === last.slotId ? { ...s, drawings: last.drawings } : s
-      ),
-    }));
+    setWorkspace((prev) => {
+      const target = prev.slots.find((s) => s.id === last.slotId);
+      const symKey = target ? `${target.provider}:${target.symbol}` : '';
+      return {
+        ...prev,
+        slots: prev.slots.map((s) => {
+          if (s.id === last.slotId) {
+            return { ...s, drawings: last.drawings, drawingGroups: last.drawingGroups };
+          }
+          if (prev.sync.drawings && symKey && `${s.provider}:${s.symbol}` === symKey) {
+            return { ...s, drawings: last.drawings, drawingGroups: last.drawingGroups };
+          }
+          return s;
+        }),
+      };
+    });
+    const validIds = new Set(last.drawings.map((d) => d.id));
+    setSelectedDrawingIdsBySlot((prev) => {
+      const curIds = prev[last.slotId];
+      if (!curIds) return prev;
+      return { ...prev, [last.slotId]: curIds.filter((id) => validIds.has(id)) };
+    });
   }, []);
 
   const handleRedo = useCallback(() => {
@@ -436,36 +489,231 @@ export default function App() {
     const next = r[r.length - 1];
     const curSlot = workspaceRef.current.slots.find((s) => s.id === next.slotId);
     if (curSlot) {
-      setUndoStack((u) => [...u, { slotId: next.slotId, drawings: curSlot.drawings }]);
+      setUndoStack((u) => [
+        ...u,
+        {
+          slotId: next.slotId,
+          drawings: curSlot.drawings,
+          drawingGroups: curSlot.drawingGroups ?? [],
+        },
+      ]);
     }
     setRedoStack((prev) => prev.slice(0, -1));
-    setWorkspace((prev) => ({
-      ...prev,
-      slots: prev.slots.map((s) =>
-        s.id === next.slotId ? { ...s, drawings: next.drawings } : s
-      ),
-    }));
+    setWorkspace((prev) => {
+      const target = prev.slots.find((s) => s.id === next.slotId);
+      const symKey = target ? `${target.provider}:${target.symbol}` : '';
+      return {
+        ...prev,
+        slots: prev.slots.map((s) => {
+          if (s.id === next.slotId) {
+            return { ...s, drawings: next.drawings, drawingGroups: next.drawingGroups };
+          }
+          if (prev.sync.drawings && symKey && `${s.provider}:${s.symbol}` === symKey) {
+            return { ...s, drawings: next.drawings, drawingGroups: next.drawingGroups };
+          }
+          return s;
+        }),
+      };
+    });
+    const validIds = new Set(next.drawings.map((d) => d.id));
+    setSelectedDrawingIdsBySlot((prev) => {
+      const curIds = prev[next.slotId];
+      if (!curIds) return prev;
+      return { ...prev, [next.slotId]: curIds.filter((id) => validIds.has(id)) };
+    });
   }, []);
 
-  // Global keyboard shortcuts (Cmd/Ctrl+K, Ctrl+Z/Y, Escape)
+  const selectTool = useCallback((tool: DrawingToolType) => {
+    setActiveTool(tool);
+    setWorkspace((prev) => {
+      const nextRecent = pushRecentTool(prev.recentTools, tool, 8);
+      if (nextRecent === prev.recentTools) return prev;
+      return { ...prev, recentTools: nextRecent };
+    });
+  }, []);
+
+  const handleSelectDrawingIds = useCallback((slotId: string, ids: string[]) => {
+    setSelectedDrawingIdsBySlot((prev) => {
+      const cur = prev[slotId] ?? [];
+      if (cur.length === ids.length && cur.every((v, idx) => v === ids[idx])) return prev;
+      return { ...prev, [slotId]: ids };
+    });
+    const slot = workspaceRef.current.slots.find((s) => s.id === slotId);
+    const first = ids.length > 0 && slot ? slot.drawings.find((d) => d.id === ids[0]) ?? null : null;
+    setSelectionBySlot((prev) => {
+      const nextType = first ? first.type : null;
+      return prev[slotId] === nextType ? prev : { ...prev, [slotId]: nextType };
+    });
+  }, []);
+
+  const handleCopySelected = useCallback(
+    (slotId: string, ids: string[]) => {
+      const slot = workspaceRef.current.slots.find((s) => s.id === slotId);
+      if (!slot || ids.length === 0) return;
+      const idSet = new Set(ids);
+      const selected = slot.drawings.filter((d) => idSet.has(d.id));
+      if (selected.length === 0) return;
+      const clones = cloneDrawingsBatch(selected, slot.drawings);
+      setClipboardDrawings(clones);
+      clipboardDrawingsRef.current = clones;
+      pushToast(
+        'Copied',
+        `${selected.length} drawing${selected.length > 1 ? 's' : ''} copied to clipboard.`,
+        'info'
+      );
+    },
+    [pushToast]
+  );
+
+  const handlePasteDrawings = useCallback(
+    (slotId: string, targetPoint?: AnchorPoint) => {
+      const clip = clipboardDrawingsRef.current;
+      const slot = workspaceRef.current.slots.find((s) => s.id === slotId);
+      if (!slot || clip.length === 0) return;
+      const tfMs = timeframeToMs(slot.timeframe);
+      const bars = slotBarsRef.current[slotId] || [];
+      let defaultDp = 0;
+      if (!targetPoint) {
+        const refPrice = clip[0]?.points[0]?.price ?? bars[bars.length - 1]?.close ?? 0;
+        const hi = bars.length ? Math.max(...bars.slice(-60).map((b) => b.high)) : refPrice;
+        const lo = bars.length ? Math.min(...bars.slice(-60).map((b) => b.low)) : refPrice;
+        defaultDp = hi > lo ? (hi - lo) * 0.025 : refPrice * 0.002;
+      }
+      const pasted = cloneDrawingsBatch(clip, slot.drawings, {
+        dt: targetPoint ? 0 : tfMs * 3,
+        dp: targetPoint ? 0 : -defaultDp,
+        targetPoint,
+      });
+      commitDrawingsWithUndo(slotId, [...slot.drawings, ...pasted]);
+      handleSelectDrawingIds(slotId, pasted.map((d) => d.id));
+    },
+    [commitDrawingsWithUndo, handleSelectDrawingIds]
+  );
+
+  const handleDuplicateSelected = useCallback(
+    (slotId: string, ids: string[]) => {
+      const slot = workspaceRef.current.slots.find((s) => s.id === slotId);
+      if (!slot || ids.length === 0) return;
+      const idSet = new Set(ids);
+      const selected = slot.drawings.filter((d) => idSet.has(d.id));
+      if (selected.length === 0) return;
+      const tfMs = timeframeToMs(slot.timeframe);
+      const bars = slotBarsRef.current[slotId] || [];
+      const refPrice = selected[0]?.points[0]?.price ?? bars[bars.length - 1]?.close ?? 0;
+      const hi = bars.length ? Math.max(...bars.slice(-60).map((b) => b.high)) : refPrice;
+      const lo = bars.length ? Math.min(...bars.slice(-60).map((b) => b.low)) : refPrice;
+      const dp = hi > lo ? -(hi - lo) * 0.025 : -refPrice * 0.002;
+      const clones = cloneDrawingsBatch(selected, slot.drawings, {
+        dt: tfMs * 3,
+        dp,
+      });
+      commitDrawingsWithUndo(slotId, [...slot.drawings, ...clones]);
+      handleSelectDrawingIds(slotId, clones.map((d) => d.id));
+    },
+    [commitDrawingsWithUndo, handleSelectDrawingIds]
+  );
+
+  const handleGroupSelected = useCallback(
+    (slotId: string, ids: string[]) => {
+      const slot = workspaceRef.current.slots.find((s) => s.id === slotId);
+      if (!slot || ids.length < 2) return;
+      const res = createDrawingGroup(slot.drawings, slot.drawingGroups ?? [], ids);
+      commitDrawingsWithUndo(slotId, res.drawings, res.groups);
+      pushToast('Grouped', `Created "${res.group.name}" with ${ids.length} drawings.`, 'info');
+    },
+    [commitDrawingsWithUndo, pushToast]
+  );
+
+  const handleUngroupSelected = useCallback(
+    (slotId: string, ids: string[]) => {
+      const slot = workspaceRef.current.slots.find((s) => s.id === slotId);
+      if (!slot || ids.length === 0) return;
+      const res = ungroupDrawings(slot.drawings, slot.drawingGroups ?? [], ids);
+      commitDrawingsWithUndo(slotId, res.drawings, res.groups);
+    },
+    [commitDrawingsWithUndo]
+  );
+
+  const handleToggleLockSelected = useCallback(
+    (slotId: string, ids: string[], lock: boolean) => {
+      const slot = workspaceRef.current.slots.find((s) => s.id === slotId);
+      if (!slot || ids.length === 0) return;
+      const idSet = new Set(ids);
+      commitDrawingsWithUndo(
+        slotId,
+        slot.drawings.map((d) => (idSet.has(d.id) ? { ...d, locked: lock } : d))
+      );
+    },
+    [commitDrawingsWithUndo]
+  );
+
+  const handleHideSelected = useCallback(
+    (slotId: string, ids: string[]) => {
+      const slot = workspaceRef.current.slots.find((s) => s.id === slotId);
+      if (!slot || ids.length === 0) return;
+      const idSet = new Set(ids);
+      commitDrawingsWithUndo(
+        slotId,
+        slot.drawings.map((d) => (idSet.has(d.id) ? { ...d, visible: false } : d))
+      );
+      handleSelectDrawingIds(slotId, []);
+    },
+    [commitDrawingsWithUndo, handleSelectDrawingIds]
+  );
+
+  const handleBringZSelected = useCallback(
+    (slotId: string, ids: string[], dir: 'front' | 'back') => {
+      const slot = workspaceRef.current.slots.find((s) => s.id === slotId);
+      if (!slot || ids.length === 0) return;
+      const next = bringZOrder(slot.drawings, ids, dir);
+      commitDrawingsWithUndo(slotId, next);
+    },
+    [commitDrawingsWithUndo]
+  );
+
+  const handleRemoveSelected = useCallback(
+    (slotId: string, ids: string[]) => {
+      const slot = workspaceRef.current.slots.find((s) => s.id === slotId);
+      if (!slot || ids.length === 0) return;
+      const res = removeDrawingsWithGroupCleanup(slot.drawings, slot.drawingGroups ?? [], ids);
+      if (res.removedIds.length === 0) {
+        pushToast('Locked Drawing', 'Unlock drawing before removing it.', 'info');
+        return;
+      }
+      commitDrawingsWithUndo(slotId, res.drawings, res.groups);
+      handleSelectDrawingIds(
+        slotId,
+        (selectedDrawingIdsRef.current[slotId] ?? []).filter((id) => !res.removedIds.includes(id))
+      );
+    },
+    [commitDrawingsWithUndo, handleSelectDrawingIds, pushToast]
+  );
+
+  // Global keyboard shortcuts (Cmd/Ctrl+K/Z/Y/C/V/D/A, Delete/Backspace, Escape, M, Alt+Tool)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      const inInput =
+      const inInput = Boolean(
         target &&
-        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+          (target.tagName === 'INPUT' ||
+            target.tagName === 'TEXTAREA' ||
+            target.tagName === 'SELECT' ||
+            target.isContentEditable)
+      );
+      const key = e.key.toLowerCase();
+      const mod = e.metaKey || e.ctrlKey;
+      const ws = workspaceRef.current;
+      const currentSlotId = ws.activeSlotId || ws.slots[0]?.id;
+      const currentSlot = ws.slots.find((s) => s.id === currentSlotId) || ws.slots[0];
+      const currentSel = currentSlot ? selectedDrawingIdsRef.current[currentSlot.id] ?? [] : [];
+      const hasOpenDialog = Boolean(document.querySelector('[role="dialog"]'));
 
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      if (mod && key === 'k') {
         e.preventDefault();
         setSymbolModal({ open: true, mode: 'switch' });
-      } else if ((e.metaKey || e.ctrlKey) && !inInput && e.key.toLowerCase() === 'z') {
-        e.preventDefault();
-        if (e.shiftKey) handleRedo();
-        else handleUndo();
-      } else if ((e.metaKey || e.ctrlKey) && !inInput && e.key.toLowerCase() === 'y') {
-        e.preventDefault();
-        handleRedo();
-      } else if (e.key === 'Escape') {
+        return;
+      }
+      if (e.key === 'Escape') {
         setSymbolModal((s) => ({ ...s, open: false }));
         setIndicatorsOpen(false);
         setAlertModal({ open: false });
@@ -474,11 +722,72 @@ export default function App() {
         setMobileDrawOpen(false);
         setDetailModal((d) => ({ ...d, open: false }));
         setActiveTool('cursor');
+        if (currentSlot && currentSel.length > 0) {
+          handleSelectDrawingIds(currentSlot.id, []);
+        }
+        return;
+      }
+
+      if (inInput) return;
+
+      if (mod && key === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
+      } else if (mod && key === 'y') {
+        e.preventDefault();
+        handleRedo();
+      } else if (mod && key === 'c' && currentSlot && currentSel.length > 0 && !hasOpenDialog) {
+        e.preventDefault();
+        handleCopySelected(currentSlot.id, currentSel);
+      } else if (mod && key === 'v' && currentSlot && clipboardDrawingsRef.current.length > 0 && !hasOpenDialog) {
+        e.preventDefault();
+        handlePasteDrawings(currentSlot.id);
+      } else if (mod && key === 'd' && currentSlot && currentSel.length > 0 && !hasOpenDialog) {
+        e.preventDefault();
+        handleDuplicateSelected(currentSlot.id, currentSel);
+      } else if (mod && key === 'a' && currentSlot && !hasOpenDialog) {
+        const visibleIds = currentSlot.drawings.filter((d) => d.visible !== false).map((d) => d.id);
+        if (visibleIds.length > 0) {
+          e.preventDefault();
+          handleSelectDrawingIds(currentSlot.id, visibleIds);
+        }
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && currentSlot && currentSel.length > 0 && !hasOpenDialog) {
+        e.preventDefault();
+        handleRemoveSelected(currentSlot.id, currentSel);
+      } else if (e.altKey && !mod && !hasOpenDialog) {
+        const altMap: Record<string, DrawingToolType> = {
+          t: 'trendline',
+          h: 'hline',
+          v: 'vline',
+          f: 'fib_retracement',
+          r: 'rect',
+          l: 'long_position',
+          s: 'short_position',
+          b: 'brush',
+        };
+        const mapped = altMap[key];
+        if (mapped) {
+          e.preventDefault();
+          selectTool(mapped);
+        }
+      } else if (!mod && !e.altKey && !e.shiftKey && key === 'm' && !hasOpenDialog) {
+        e.preventDefault();
+        setMagnetStrength((m) => (m === 'off' ? 'weak' : m === 'weak' ? 'strong' : 'off'));
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleUndo, handleRedo]);
+  }, [
+    handleUndo,
+    handleRedo,
+    handleSelectDrawingIds,
+    handleCopySelected,
+    handlePasteDrawings,
+    handleDuplicateSelected,
+    handleRemoveSelected,
+    selectTool,
+  ]);
 
   // Replay: advance one specific replaying slot forward (supports multiple independent replay slots).
   const stepReplaySlotOnce = useCallback(
@@ -680,9 +989,12 @@ export default function App() {
     (sym: Pick<SymbolInfo, 'provider' | 'symbol' | 'displayName' | 'precision'>) => {
       setUndoStack([]);
       setRedoStack([]);
+      setSelectedDrawingIdsBySlot({});
+      setSelectionBySlot({});
       setWorkspace((prev) => {
-        // Drawings belong to a symbol, not to the chart slot: stash the old pair's drawings, load the new pair's.
+        // Drawings & drawing groups belong to a symbol, not to the chart slot: stash the old pair's, load the new pair's.
         const store: Record<string, DrawingObject[]> = { ...(prev.drawingsBySymbol || {}) };
+        const groupStore: Record<string, DrawingGroup[]> = { ...(prev.drawingGroupsBySymbol || {}) };
         const newKey = `${sym.provider}:${sym.symbol}`;
         const updateOne = (s: ChartSlotConfig): ChartSlotConfig => {
           const oldKey = `${s.provider}:${s.symbol}`;
@@ -690,6 +1002,7 @@ export default function App() {
             return { ...s, displayName: sym.displayName, precision: sym.precision };
           }
           store[oldKey] = s.drawings;
+          groupStore[oldKey] = s.drawingGroups ?? [];
           return {
             ...s,
             provider: sym.provider,
@@ -697,13 +1010,14 @@ export default function App() {
             displayName: sym.displayName,
             precision: sym.precision,
             drawings: store[newKey] ?? [],
+            drawingGroups: groupStore[newKey] ?? [],
           };
         };
         const slots = prev.slots.map((s) => {
           if (prev.sync.symbol) return updateOne(s);
           return s.id === activeSlot.id ? updateOne(s) : s;
         });
-        return { ...prev, slots, drawingsBySymbol: store };
+        return { ...prev, slots, drawingsBySymbol: store, drawingGroupsBySymbol: groupStore };
       });
     },
     [activeSlot.id]
@@ -1875,10 +2189,11 @@ export default function App() {
           drawingsLocked={drawingsLocked}
           drawingsHidden={drawingsHidden}
           favoriteTools={workspace.favoriteTools}
+          recentTools={workspace.recentTools ?? []}
           showFavoritesFloatingBar={Boolean(workspace.showFavoritesFloatingBar)}
           mobileOpen={mobileDrawOpen}
           onCloseMobile={() => setMobileDrawOpen(false)}
-          onSelectTool={setActiveTool}
+          onSelectTool={selectTool}
           onChangeCursorMode={setCursorMode}
           onCycleMagnet={() =>
             setMagnetStrength((m) => (m === 'off' ? 'weak' : m === 'weak' ? 'strong' : 'off'))
@@ -1902,7 +2217,7 @@ export default function App() {
             }))
           }
           onZoomOut={() => canvasHandlesRef.current[activeSlot.id]?.zoomOut()}
-          onClearAllDrawings={() => commitDrawingsWithUndo(activeSlot.id, [])}
+          onClearAllDrawings={() => commitDrawingsWithUndo(activeSlot.id, [], [])}
         />
         )}
 
@@ -1985,6 +2300,22 @@ export default function App() {
                       prev[slotId] === type ? prev : { ...prev, [slotId]: type }
                     )
                   }
+                  selectedDrawingIds={selectedDrawingIdsBySlot[slot.id] ?? []}
+                  onSelectDrawingIds={(ids) => handleSelectDrawingIds(slot.id, ids)}
+                  onBatchUpdateDrawings={(nextDrawings) => commitDrawingsWithUndo(slot.id, nextDrawings)}
+                  clipboardCount={clipboardDrawings.length}
+                  onCopySelected={(ids) => handleCopySelected(slot.id, ids)}
+                  onPasteDrawings={(pt) => handlePasteDrawings(slot.id, pt)}
+                  onDuplicateSelected={(ids) => handleDuplicateSelected(slot.id, ids)}
+                  onGroupSelected={(ids) => handleGroupSelected(slot.id, ids)}
+                  onUngroupSelected={(ids) => handleUngroupSelected(slot.id, ids)}
+                  onToggleLockSelected={(ids, lock) => handleToggleLockSelected(slot.id, ids, lock)}
+                  onHideSelected={(ids) => handleHideSelected(slot.id, ids)}
+                  onBringZSelected={(ids, dir) => handleBringZSelected(slot.id, ids, dir)}
+                  onRemoveSelected={(ids) => handleRemoveSelected(slot.id, ids)}
+                  onToggleLockAll={() => setDrawingsLocked((v) => !v)}
+                  onToggleHideAll={() => setDrawingsHidden((v) => !v)}
+                  onNotify={(title, detail) => pushToast(title, detail, 'info')}
                   onUpdateSlot={(patch) => updateSlot(slot.id, patch)}
                   onUpdateChartSettings={(next) =>
                     setWorkspace((prev) => ({ ...prev, chartSettings: next }))
@@ -1998,12 +2329,7 @@ export default function App() {
                       slot.drawings.map((x) => (x.id === d.id ? d : x))
                     )
                   }
-                  onDeleteDrawing={(id: string) =>
-                    commitDrawingsWithUndo(
-                      slot.id,
-                      slot.drawings.filter((x) => x.id !== id)
-                    )
-                  }
+                  onDeleteDrawing={(id: string) => handleRemoveSelected(slot.id, [id])}
                   onToolUsed={() => setActiveTool('cursor')}
                   onQuickAlertAtPrice={(price) => setAlertModal({ open: true, prefillPrice: price })}
                   onQuickPaperTrade={(side, price) =>
@@ -2089,15 +2415,20 @@ export default function App() {
         {chartCapabilities.drawingTools && (
           <FloatingFavoritesBar
             // Part of the chart area, so it leaves the screen with the chart. It stays on screen
-            // while a tool is armed so the tool can be changed; on phones it only slides down
-            // out of the way of the drawing's floating toolbar.
+            // while a tool is armed so the tool can be changed; on phones it clears the symbol header
+            // and legend (and slides clear of the drawing's floating toolbar when active).
             visible={Boolean(workspace.showFavoritesFloatingBar) && !mobilePanelOpen}
-            minTop={barTool && window.innerWidth < 600 ? 92 : 4}
-            bottomReserve={window.innerWidth < 600 ? 96 : 4}
+            minTop={window.innerWidth < 600 ? (barTool ? 136 : 84) : 4}
+            bottomReserve={window.innerWidth < 600 ? 104 : 4}
             favoriteTools={workspace.favoriteTools}
             activeTool={activeTool}
-            position={workspace.favoriteBarPos || { x: 72, y: 150 }}
-            onSelectTool={setActiveTool}
+            position={(() => {
+              const p = workspace.favoriteBarPos;
+              const isPhone = window.innerWidth < 600;
+              if (isPhone && (!p || (p.x === 72 && p.y === 150))) return { x: 8, y: 582 };
+              return p || { x: isPhone ? 8 : 72, y: isPhone ? 582 : 150 };
+            })()}
+            onSelectTool={selectTool}
             onChangePosition={(pos) => setWorkspace((prev) => ({ ...prev, favoriteBarPos: pos }))}
             onClose={() => setWorkspace((prev) => ({ ...prev, showFavoritesFloatingBar: false }))}
           />
@@ -2105,11 +2436,16 @@ export default function App() {
 
         <FloatingTimeframeBar
           visible={Boolean(workspace.showFavoriteTimeframesBar) && !mobilePanelOpen}
-          minTop={barTool && window.innerWidth < 600 ? 92 : 4}
-          bottomReserve={window.innerWidth < 600 ? 96 : 4}
+          minTop={window.innerWidth < 600 ? (barTool ? 136 : 84) : 4}
+          bottomReserve={window.innerWidth < 600 ? 104 : 4}
           favorites={workspace.favoriteTimeframes}
           current={activeSlot.timeframe}
-          position={workspace.favoriteTfBarPos || { x: 72, y: 206 }}
+          position={(() => {
+            const p = workspace.favoriteTfBarPos;
+            const isPhone = window.innerWidth < 600;
+            if (isPhone && (!p || (p.x === 72 && p.y === 206))) return { x: 8, y: 632 };
+            return p || { x: isPhone ? 8 : 72, y: isPhone ? 632 : 206 };
+          })()}
           onSelect={handleChangeTimeframe}
           onChangePosition={(pos) => setWorkspace((prev) => ({ ...prev, favoriteTfBarPos: pos }))}
           onClose={() => setWorkspace((prev) => ({ ...prev, showFavoriteTimeframesBar: false }))}
@@ -2337,6 +2673,12 @@ export default function App() {
           }
           onClearAlertHistory={() => setWorkspace((prev) => ({ ...prev, alertHistory: [] }))}
           onUpdateSlot={(patch) => updateSlot(activeSlot.id, patch)}
+          onCommitDrawings={(drawings, groups) => commitDrawingsWithUndo(activeSlot.id, drawings, groups)}
+          selectedDrawingIds={selectedDrawingIdsBySlot[activeSlot.id] ?? []}
+          onSelectDrawingIds={(ids) => handleSelectDrawingIds(activeSlot.id, ids)}
+          onOpenDrawingSettings={(drawingId) =>
+            setStyleRequest((r) => ({ id: drawingId, count: (r?.count ?? 0) + 1 }))
+          }
           onPickOrderBookPrice={(price) => {
             setPrefillOrderPrice(price);
             setBottomTab('paper');

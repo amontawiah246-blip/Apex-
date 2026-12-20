@@ -942,7 +942,7 @@ export function renderDrawing(
         ctx.fillRect(x, y, w, h);
         ctx.globalAlpha = 1;
       }
-      ctx.strokeRect(x, y, w, h);
+      if (d.style.showBorder !== false) ctx.strokeRect(x, y, w, h);
       break;
     }
 
@@ -954,7 +954,7 @@ export function renderDrawing(
       ctx.translate(p0.x, p0.y);
       ctx.rotate(angle);
       fillPath(ctx, d, [{ x: 0, y: -h / 2 }, { x: len, y: -h / 2 }, { x: len, y: h / 2 }, { x: 0, y: h / 2 }]);
-      ctx.strokeRect(0, -h / 2, len, h);
+      if (d.style.showBorder !== false) ctx.strokeRect(0, -h / 2, len, h);
       ctx.restore();
       break;
     }
@@ -978,13 +978,13 @@ export function renderDrawing(
         ctx.fill();
         ctx.restore();
       }
-      ctx.stroke();
+      if (d.style.showBorder !== false) ctx.stroke();
       break;
     }
 
     case 'triangle': {
       fillPath(ctx, d, [p0, p1, p2]);
-      strokePath(ctx, [p0, p1, p2, p0]);
+      if (d.style.showBorder !== false) strokePath(ctx, [p0, p1, p2, p0]);
       break;
     }
 
@@ -992,7 +992,7 @@ export function renderDrawing(
       // The filled bow between the two points.
       const path = curvePoints(d, pts);
       fillPath(ctx, d, path);
-      strokePath(ctx, [...path, p0]);
+      if (d.style.showBorder !== false) strokePath(ctx, [...path, p0]);
       break;
     }
 
@@ -1032,7 +1032,9 @@ export function renderDrawing(
         ctx.moveTo(pts[0].x, pts[0].y);
         for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
         if (d.type === 'polyline' && pts.length > 2) ctx.closePath();
-        ctx.stroke();
+        if (d.type !== 'polyline' || pts.length <= 2 || d.style.showBorder !== false) {
+          ctx.stroke();
+        }
         if (d.type === 'path') {
           const prev = pts[pts.length - 2];
           const last = pts[pts.length - 1];
@@ -1115,7 +1117,9 @@ export function renderDrawing(
       ctx.fillStyle = d.style.textColor || (mapper.isDark ? '#E2E8F0' : '#0F172A');
       rows.forEach((row, ri) => {
         for (let c = 0; c < columns; c++) {
-          ctx.strokeRect(p0.x + c * w, p0.y + ri * h, w, h);
+          if (d.style.showBorder !== false) {
+            ctx.strokeRect(p0.x + c * w, p0.y + ri * h, w, h);
+          }
           ctx.fillText(String(row[c] ?? ''), p0.x + c * w + 5, p0.y + ri * h + 14, w - 8);
         }
       });
@@ -1386,7 +1390,7 @@ function paintNote(ctx: CanvasRenderingContext2D, d: DrawingObject, pts: ScreenP
     ctx.roundRect(box.x, box.y, box.w, box.h, radius);
     ctx.fillStyle = outlined ? paper : accent;
     ctx.fill();
-    if (outlined) {
+    if (outlined && d.style.showBorder !== false) {
       ctx.strokeStyle = accent;
       ctx.lineWidth = 1.5;
       ctx.stroke();
@@ -1578,9 +1582,30 @@ function paintShapeText(
 
 export { POSITION_PROFIT_COLOR, POSITION_STOP_COLOR };
 
-/** Drops the alpha channel of a #RRGGBBAA colour so labels stay readable. */
+/** Drops the alpha channel of #RRGGBBAA or rgba(...) colours so pills stay crisp and readable. */
 function opaque(color: string) {
-  return /^#[0-9a-f]{8}$/i.test(color) ? color.slice(0, 7) : color;
+  const s = color.trim();
+  if (/^#[0-9a-f]{8}$/i.test(s)) return s.slice(0, 7);
+  const m = s.match(/^rgba\(\s*([0-9.]+)\s*,\s*([0-9.]+)\s*,\s*([0-9.]+)\s*,\s*[0-9.]+\s*\)$/i);
+  if (m) return `rgb(${Math.round(Number(m[1]))}, ${Math.round(Number(m[2]))}, ${Math.round(Number(m[3]))})`;
+  return s;
+}
+
+/** Ensures translucent fills stay legible even when user supplies a solid color. */
+function safeZoneColor(color: string, maxAlpha = 0.22): string {
+  const s = color.trim();
+  if (/^#[0-9a-f]{8}$/i.test(s)) {
+    const a = parseInt(s.slice(6, 8), 16) / 255;
+    if (a <= maxAlpha) return s;
+    const clamped = Math.round(maxAlpha * 255).toString(16).padStart(2, '0');
+    return `${s.slice(0, 7)}${clamped}`;
+  }
+  const m = s.match(/^rgba\(\s*([0-9.]+)\s*,\s*([0-9.]+)\s*,\s*([0-9.]+)\s*,\s*([0-9.]+)\s*\)$/i);
+  if (m) {
+    const a = Math.min(Number(m[4]), maxAlpha);
+    return `rgba(${Math.round(Number(m[1]))}, ${Math.round(Number(m[2]))}, ${Math.round(Number(m[3]))}, ${Number(a.toFixed(3))})`;
+  }
+  return s;
 }
 
 function paintPosition(
@@ -1595,8 +1620,12 @@ function paintPosition(
   const direction = d.type === 'long_position' ? 1 : -1;
   const left = Math.min(entry.x, tp.x);
   const width = Math.max(2, Math.abs(tp.x - entry.x));
-  const profit = d.style.profitColor || POSITION_PROFIT_COLOR;
-  const stop = d.style.stopColor || POSITION_STOP_COLOR;
+  const profitRaw = d.style.profitColor || POSITION_PROFIT_COLOR;
+  const stopRaw = d.style.stopColor || POSITION_STOP_COLOR;
+  const profit = safeZoneColor(profitRaw, 0.22);
+  const stop = safeZoneColor(stopRaw, 0.20);
+  const profitEdge = opaque(profitRaw);
+  const stopEdge = opaque(stopRaw);
   const zone = (to: number, color: string) => {
     ctx.fillStyle = color;
     ctx.fillRect(left, Math.min(entry.y, to), width, Math.abs(to - entry.y));
@@ -1605,6 +1634,23 @@ function paintPosition(
   ctx.setLineDash([]);
   zone(tp.y, profit);
   zone(sl.y, stop);
+
+  // Subtle boundary hairlines for Entry, TP, and SL so zones remain clear in both themes.
+  const hline = (y: number, stroke: string, alpha: number, dash: number[] = []) => {
+    ctx.save();
+    ctx.strokeStyle = stroke;
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = 1;
+    ctx.setLineDash(dash);
+    const ry = Math.round(y) + 0.5;
+    ctx.beginPath();
+    ctx.moveTo(left, ry);
+    ctx.lineTo(left + width, ry);
+    ctx.stroke();
+    ctx.restore();
+  };
+  hline(tp.y, profitEdge, selected ? 0.85 : 0.45);
+  hline(sl.y, stopEdge, selected ? 0.85 : 0.45);
 
   // Follow the candles from the entry until the target or stop is touched.
   const bars = mapper.bars ?? [];
@@ -1646,35 +1692,56 @@ function paintPosition(
     const exitY = mapper.priceToY(exit.price);
     const winning = (exit.price - entry.raw.price) * direction >= 0;
     zone(exitY, winning ? profit : stop);
-    ctx.strokeStyle = '#787B86';
+    ctx.save();
+    ctx.strokeStyle = mapper.isDark ? 'rgba(203, 213, 225, 0.55)' : 'rgba(71, 85, 105, 0.55)';
     ctx.lineWidth = 1;
-    ctx.setLineDash([4, 4]);
+    ctx.setLineDash([3, 3]);
     ctx.beginPath();
     ctx.moveTo(entry.x, entry.y);
     ctx.lineTo(exitX, exitY);
     ctx.stroke();
-    ctx.setLineDash([]);
+    ctx.restore();
   }
 
-  ctx.strokeStyle = '#787B86';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(left, entry.y);
-  ctx.lineTo(left + width, entry.y);
-  ctx.stroke();
+  // Crisp Entry dividing line
+  hline(entry.y, mapper.isDark ? '#94A3B8' : '#475569', selected ? 0.95 : 0.72);
 
-  if (!selected) return;
+  // Compact R:R badge even when unselected (if box has room)
+  const reward = Math.abs(tp.raw.price - entry.raw.price);
+  const risk = Math.abs(entry.raw.price - sl.raw.price);
+  const rr = risk > 0 ? reward / risk : 0;
+  const short = (value: number, digits = 2) => String(Number(value.toFixed(digits)));
+  if (!selected) {
+    if (width >= 56 && Math.abs(tp.y - sl.y) >= 34) {
+      ctx.save();
+      ctx.font = '600 10px ui-monospace, "SF Mono", "JetBrains Mono", monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      const label = `R:R ${short(rr)}`;
+      const lw = ctx.measureText(label).width + 8;
+      const lx = Math.max(2, Math.min(mapper.paneWidth - lw - 2, left + 6));
+      const ly = Math.max(10, Math.min(mapper.paneHeight - 10, entry.y - 10));
+      ctx.fillStyle = mapper.isDark ? 'rgba(15, 23, 42, 0.72)' : 'rgba(255, 255, 255, 0.84)';
+      ctx.strokeStyle = mapper.isDark ? 'rgba(148, 163, 184, 0.28)' : 'rgba(15, 23, 42, 0.16)';
+      ctx.lineWidth = 0.75;
+      ctx.beginPath();
+      ctx.roundRect(lx, ly - 8, lw, 16, 3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = mapper.isDark ? '#E2E8F0' : '#0F172A';
+      ctx.fillText(label, lx + 4, ly + 0.5);
+      ctx.restore();
+    }
+    return;
+  }
 
   const account = d.riskAccountSize ?? 1000;
   const riskCash = (account * (d.riskPercent ?? 25)) / 100;
-  const reward = Math.abs(tp.raw.price - entry.raw.price);
-  const risk = Math.abs(entry.raw.price - sl.raw.price);
   const qty = risk > 0 ? riskCash / risk : 0;
   const ticksPerUnit = Math.pow(10, mapper.precision);
-  const short = (value: number, digits = 2) => String(Number(value.toFixed(digits)));
   const distance = (value: number) => {
     const pct = entry.raw.price ? (value / entry.raw.price) * 100 : 0;
-    return `${formatPrice(value, mapper.precision)} (${short(pct, 3)}%) ${Math.round(
+    return `${formatPrice(value, mapper.precision)} (${short(pct, 2)}%) ${Math.round(
       value * ticksPerUnit
     ).toLocaleString('en-US')}`;
   };
@@ -1682,44 +1749,50 @@ function paintPosition(
   const center = left + width / 2;
   const textColor = d.style.textColor || '#FFFFFF';
 
-  const pill = (lines: string[], y: number, color: string) => {
-    ctx.font = '500 11px "DM Sans", sans-serif';
+  const pill = (lines: string[], rawY: number, color: string) => {
+    ctx.save();
+    ctx.font = '600 10.5px -apple-system, BlinkMacSystemFont, "DM Sans", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const w = Math.max(...lines.map((line) => ctx.measureText(line).width)) + 14;
     const h = lines.length * 13 + 7;
-    const x = Math.max(w / 2 + 2, Math.min(mapper.paneWidth - w / 2 - 2, center));
+    const x = Math.max(w / 2 + 4, Math.min(mapper.paneWidth - w / 2 - 4, center));
+    const y = Math.max(4, Math.min(mapper.paneHeight - h - 4, rawY));
     ctx.fillStyle = opaque(color);
+    ctx.globalAlpha = 0.94;
     ctx.beginPath();
     ctx.roundRect(x - w / 2, y, w, h, 4);
     ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+    ctx.lineWidth = 0.75;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
     ctx.fillStyle = textColor;
     lines.forEach((line, i) => ctx.fillText(line, x, y + 10 + i * 13));
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
+    ctx.restore();
   };
 
   const gap = (mapper.handleRadius ?? 5.5) + 8;
   const targetAbove = tp.y <= entry.y;
   pill(
-    [`Target: ${distance(reward)}, Amount: ${short(account + qty * reward)}`],
+    [`Target ${formatPrice(tp.raw.price, mapper.precision)} · ${distance(reward)} · $${short(account + qty * reward)}`],
     targetAbove ? tp.y - gap - 20 : tp.y + gap,
-    profit
+    profitRaw
   );
   pill(
-    [`Stop: ${distance(risk)}, Amount: ${short(account - riskCash)}`],
+    [`Stop ${formatPrice(sl.raw.price, mapper.precision)} · ${distance(risk)} · $${short(account - riskCash)}`],
     targetAbove ? sl.y + gap : sl.y - gap - 20,
-    stop
+    stopRaw
   );
   pill(
     [
       entered
-        ? `${closed ? 'Closed' : 'Open'} PnL: ${formatPrice(pnl, 2)}, Qty: ${short(qty, qty < 1 ? 5 : 3)}`
-        : `Pending entry, Qty: ${short(qty, qty < 1 ? 5 : 3)}`,
-      `Risk/reward ratio: ${short(risk > 0 ? reward / risk : 0)}`,
+        ? `${closed ? 'Closed' : 'Open'} PnL: ${formatPrice(pnl, 2)} · Qty: ${short(qty, qty < 1 ? 5 : 3)}`
+        : `Entry ${formatPrice(entry.raw.price, mapper.precision)} · Qty: ${short(qty, qty < 1 ? 5 : 3)}`,
+      `Risk/Reward: ${short(rr)}`,
     ],
     entry.y + gap,
-    entered ? (pnl >= 0 ? profit : stop) : '#787B86'
+    entered ? (pnl >= 0 ? profitRaw : stopRaw) : '#475569'
   );
 }
 

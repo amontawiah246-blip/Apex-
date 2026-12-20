@@ -249,6 +249,8 @@ export interface DrawingStyle {
   italic?: boolean;
   textVAlign?: 'top' | 'middle' | 'bottom';
   textHAlign?: 'left' | 'center' | 'right';
+  /** false hides a shape/table border while keeping background fills intact. */
+  showBorder?: boolean;
   /** false hides a box's background. */
   showFill?: boolean;
   /** Long / short position zone colours. */
@@ -257,6 +259,14 @@ export interface DrawingStyle {
   /** Rising and falling colours of bar patterns and volume profiles. */
   upColor?: string;
   downColor?: string;
+}
+
+export interface DrawingGroup {
+  id: string;
+  name: string;
+  collapsed?: boolean;
+  locked?: boolean;
+  visible?: boolean;
 }
 
 /** A saved look (and label) that can be applied to another drawing of the same tool. */
@@ -274,6 +284,7 @@ export interface DrawingTemplate {
 
 export interface DrawingObject {
   id: string;
+  name?: string;
   type: Exclude<DrawingToolType, 'cursor' | 'crosshair' | 'eraser' | 'ruler' | 'zoom_in'>;
   points: AnchorPoint[];
   style: DrawingStyle;
@@ -283,6 +294,7 @@ export interface DrawingObject {
   z?: number;
   paneId?: 'main' | string;
   timeframes?: string[] | 'all';
+  groupId?: string;
   groupName?: string;
   extendLeft?: boolean;
   extendRight?: boolean;
@@ -608,6 +620,7 @@ export interface ChartSlotConfig {
   showVPVR: boolean;
   indicators: IndicatorInstance[];
   drawings: DrawingObject[];
+  drawingGroups?: DrawingGroup[];
   compares: CompareOverlay[];
   baselineLevel?: number;
 }
@@ -881,6 +894,7 @@ export interface StrategyReportExtra {
 export interface WorkspaceState {
   /** Drawings are remembered per symbol (key = provider:symbol) so they never follow you to another pair. */
   drawingsBySymbol?: Record<string, DrawingObject[]>;
+  drawingGroupsBySymbol?: Record<string, DrawingGroup[]>;
   theme: 'dark' | 'light';
   layout: LayoutMode;
   activeSlotId: string;
@@ -896,6 +910,7 @@ export interface WorkspaceState {
   customScripts: CustomScript[];
   favoriteTimeframes: Timeframe[];
   favoriteTools: DrawingToolType[];
+  recentTools?: DrawingToolType[];
   favoriteIndicators?: IndicatorId[];
   showFavoritesFloatingBar?: boolean;
   favoriteBarPos?: { x: number; y: number };

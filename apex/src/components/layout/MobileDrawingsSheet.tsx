@@ -1,48 +1,23 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  Activity,
-  ArrowDown,
-  ArrowUp,
-  Brush,
-  Circle,
-  Crosshair,
   Eraser,
   Eye,
   EyeOff,
-  Fan,
-  Flag,
-  Highlighter,
   Lock,
   Magnet,
-  MapPin,
-  MessageCircle,
-  MessageSquare,
-  Minus,
-  MoveUpRight,
   Pin,
   Ruler,
   Search,
-  Shapes,
-  Signpost,
-  Spline,
-  Square,
   Star,
-  StickyNote,
-  Table,
-  Target,
   Trash2,
-  TrendingDown,
-  TrendingUp,
-  Triangle,
-  Type,
   Unlock,
-  Waypoints,
   X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
 import type { DrawingToolType } from '../../types/trading';
+import { ToolIcon } from '../icons/ToolIcon';
 
 type Tile = { id: DrawingToolType; label: string };
 type Tab = { id: string; label: string; heading: string; tools: Tile[] };
@@ -181,85 +156,14 @@ const TABS: Tab[] = [
   },
 ];
 
-const ICONS: Partial<Record<DrawingToolType, React.ComponentType<{ className?: string; strokeWidth?: number }>>> = {
-  trendline: TrendingUp,
-  ray: MoveUpRight,
-  info_line: TrendingUp,
-  extended: Minus,
-  trend_angle: TrendingUp,
-  hline: Minus,
-  hray: Minus,
-  vline: Minus,
-  cross_line: Crosshair,
-  channel: Waypoints,
-  regression_trend: TrendingDown,
-  flat_top_bottom: Waypoints,
-  disjoint_channel: Waypoints,
-  pitchfork: Fan,
-  schiff_pitchfork: Fan,
-  mod_schiff_pitchfork: Fan,
-  inside_pitchfork: Fan,
-  fib_retracement: Activity,
-  fib_extension: Activity,
-  fib_channel: Waypoints,
-  speed_fan: Fan,
-  pitchfan: Fan,
-  gann_fan: Fan,
-  fib_circles: Target,
-  fib_spiral: Spline,
-  speed_arcs: Spline,
-  fib_wedge: Spline,
-  xabcd: Activity,
-  cypher: Activity,
-  abcd: Activity,
-  head_shoulders: Activity,
-  three_drives: Activity,
-  elliott_impulse: Activity,
-  elliott_correction: Activity,
-  elliott_triangle: Activity,
-  elliott_double: Activity,
-  elliott_triple: Activity,
-  sine_line: Spline,
-  time_cycles: Spline,
-  triangle_pattern: Triangle,
-  long_position: TrendingUp,
-  short_position: TrendingDown,
-  brush: Brush,
-  highlighter: Highlighter,
-  arrow: MoveUpRight,
-  arrow_marker: MoveUpRight,
-  arrow_up: ArrowUp,
-  arrow_down: ArrowDown,
-  rect: Square,
-  rotated_rect: Square,
-  circle: Circle,
-  ellipse: Circle,
-  triangle: Triangle,
-  arc: Spline,
-  curve: Spline,
-  double_curve: Spline,
-  path: Waypoints,
-  polyline: Waypoints,
-  text: Type,
-  anchored_text: Type,
-  note: StickyNote,
-  anchored_note: StickyNote,
-  price_note: StickyNote,
-  pin: MapPin,
-  table: Table,
-  callout: MessageSquare,
-  comment: MessageCircle,
-  price_label: MessageSquare,
-  signpost: Signpost,
-  flag: Flag,
-};
-
 const ALL_TOOLS: (Tile & { tab: string })[] = TABS.flatMap((t) => t.tools.map((x) => ({ ...x, tab: t.id })));
+const TOOL_BY_ID = new Map<DrawingToolType, Tile>(ALL_TOOLS.map((t) => [t.id, { id: t.id, label: t.label }]));
 
 export interface MobileDrawingsSheetProps {
   open: boolean;
   activeTool: DrawingToolType;
   favoriteTools: DrawingToolType[];
+  recentTools?: DrawingToolType[];
   magnetStrength: 'off' | 'weak' | 'strong';
   stayInDrawingMode: boolean;
   drawingsLocked: boolean;
@@ -307,12 +211,19 @@ export const MobileDrawingsSheet: React.FC<MobileDrawingsSheetProps> = (p) => {
 
   const q = query.trim().toLowerCase();
   const searchResults = useMemo(
-    () => (q ? ALL_TOOLS.filter((t) => t.label.toLowerCase().includes(q)) : []),
+    () => (q ? ALL_TOOLS.filter((t) => t.label.toLowerCase().includes(q) || t.id.replace(/_/g, ' ').includes(q)) : []),
     [q],
   );
 
+  const recentTiles = useMemo(
+    () =>
+      (p.recentTools ?? [])
+        .map((id) => TOOL_BY_ID.get(id))
+        .filter((t): t is Tile => Boolean(t)),
+    [p.recentTools]
+  );
+
   const renderTile = (t: Tile) => {
-    const Icon = ICONS[t.id] ?? Shapes;
     const isFav = p.favoriteTools.includes(t.id);
     const active = p.activeTool === t.id;
     return (
@@ -322,14 +233,14 @@ export const MobileDrawingsSheet: React.FC<MobileDrawingsSheetProps> = (p) => {
           onClick={() => pick(t.id)}
           className={`${tileBase} w-full ${active ? tileActive : 'text-ink'}`}
         >
-          <Icon className="w-[22px] h-[22px]" strokeWidth={1.75} />
+          <ToolIcon tool={t.id} className="w-[24px] h-[24px]" />
           <span className="text-[12px] leading-[1.15] font-medium">{t.label}</span>
         </button>
         <button
           type="button"
-          aria-label={isFav ? 'Remove from favorites' : 'Add to favorites'}
+          aria-label={isFav ? `Remove ${t.label} from favorites` : `Add ${t.label} to favorites`}
           onClick={() => p.onToggleFavorite(t.id)}
-          className="absolute top-1 right-1 p-1.5 rounded-full active:scale-90 transition-transform"
+          className="absolute top-0.5 right-0.5 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-full active:scale-90 transition-transform"
         >
           <Star
             className={`w-3.5 h-3.5 ${isFav ? 'text-amber-400' : 'text-ink-2'}`}
@@ -451,7 +362,7 @@ export const MobileDrawingsSheet: React.FC<MobileDrawingsSheetProps> = (p) => {
   );
 
   const favoritesTab = () => {
-    if (!p.favoriteTools.length) {
+    if (!p.favoriteTools.length && recentTiles.length === 0) {
       return (
         <div className="flex flex-col items-center gap-2 py-12 text-center text-ink-2">
           <Star className="w-7 h-7" strokeWidth={1.5} />
@@ -461,12 +372,20 @@ export const MobileDrawingsSheet: React.FC<MobileDrawingsSheetProps> = (p) => {
     }
     return (
       <div className="space-y-5">
+        {recentTiles.length > 0 && (
+          <section>
+            <h3 className="mb-2 px-1 text-[11px] font-semibold tracking-wide text-ink-2">
+              Recently used
+            </h3>
+            {grid(recentTiles.slice(0, 6))}
+          </section>
+        )}
         {TABS.map((t) => {
           const favs = t.tools.filter((x) => p.favoriteTools.includes(x.id));
           if (!favs.length) return null;
           return (
             <section key={t.id}>
-              <h3 className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-2">
+              <h3 className="mb-2 px-1 text-[11px] font-semibold tracking-wide text-ink-2">
                 {t.heading}
               </h3>
               {grid(favs)}
@@ -527,7 +446,7 @@ export const MobileDrawingsSheet: React.FC<MobileDrawingsSheetProps> = (p) => {
                 type="button"
                 onClick={p.onClose}
                 aria-label="Close"
-                className="rounded-full p-2 text-ink-2 active:scale-90 transition-transform"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full text-ink-2 active:scale-90 transition-transform"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -540,11 +459,16 @@ export const MobileDrawingsSheet: React.FC<MobileDrawingsSheetProps> = (p) => {
                 <input
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search"
+                  placeholder="Search drawing tools..."
                   className="w-full bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-2"
                 />
                 {query && (
-                  <button type="button" aria-label="Clear search" onClick={() => setQuery('')}>
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={() => setQuery('')}
+                    className="min-w-[32px] min-h-[32px] flex items-center justify-center"
+                  >
                     <X className="w-4 h-4 text-ink-3" />
                   </button>
                 )}
@@ -571,7 +495,7 @@ export const MobileDrawingsSheet: React.FC<MobileDrawingsSheetProps> = (p) => {
                           block: 'nearest',
                         });
                       }}
-                      className={`shrink-0 rounded-full px-4 py-2 text-[14px] font-medium transition-all duration-200 ${
+                      className={`shrink-0 min-h-[40px] rounded-full px-4 py-2 text-[14px] font-medium transition-all duration-200 ${
                         on
                           ? 'bg-accent text-white shadow-sm'
                           : 'text-ink-2'

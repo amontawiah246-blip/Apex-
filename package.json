@@ -6,9 +6,9 @@
   "scripts": {
     "dev": "tsx server.ts",
     "start": "node server.ts",
-    "build": "vite build",
-    "preview": "vite preview",
-    "clean": "rm -rf dist server.js",
+    "build": "npm --prefix apex run build",
+    "preview": "vite preview --config apex/vite.config.ts apex",
+    "clean": "rm -rf dist apex/dist apex/server.js server.js",
     "lint": "tsc --noEmit"
   },
   "dependencies": {

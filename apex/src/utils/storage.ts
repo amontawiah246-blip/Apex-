@@ -152,6 +152,7 @@ export function createDefaultSlot(id: string, overrides?: Partial<ChartSlotConfi
       },
     ],
     drawings: [],
+    drawingGroups: [],
     compares: [],
     ...overrides,
   };
@@ -214,6 +215,7 @@ export function createDefaultWorkspace(): WorkspaceState {
     customScripts: DEFAULT_SCRIPTS,
     favoriteTimeframes: ['1m', '5m', '15m', '1h', '4h', '1d'],
     favoriteTools: ['trendline', 'hline', 'rect', 'fib_retracement', 'long_position', 'short_position'],
+    recentTools: [],
     favoriteIndicators: ['ema', 'rsi', 'macd', 'bollinger', 'volume'],
     showFavoritesFloatingBar: true,
     favoriteBarPos: { x: 72, y: 150 },
@@ -286,6 +288,7 @@ export function hydrateWorkspace(parsed: Partial<WorkspaceState> | null | undefi
             : [],
         }))
       : [],
+    drawingGroups: Array.isArray(s.drawingGroups) ? s.drawingGroups : [],
   }));
 
   return {
@@ -311,6 +314,10 @@ export function hydrateWorkspace(parsed: Partial<WorkspaceState> | null | undefi
     strategySettings: { ...def.strategySettings, ...(parsed.strategySettings || {}) },
     slots,
     drawingsBySymbol: parsed.drawingsBySymbol && typeof parsed.drawingsBySymbol === 'object' ? parsed.drawingsBySymbol : {},
+    drawingGroupsBySymbol:
+      parsed.drawingGroupsBySymbol && typeof parsed.drawingGroupsBySymbol === 'object'
+        ? parsed.drawingGroupsBySymbol
+        : {},
     watchlist: parsed.watchlist && parsed.watchlist.length > 0 ? parsed.watchlist : def.watchlist,
     watchlists: parsed.watchlists && parsed.watchlists.length > 0 ? parsed.watchlists : def.watchlists,
     alerts: Array.isArray(parsed.alerts) ? parsed.alerts : [],
@@ -327,6 +334,7 @@ export function hydrateWorkspace(parsed: Partial<WorkspaceState> | null | undefi
     })(),
     favoriteTimeframes: parsed.favoriteTimeframes && parsed.favoriteTimeframes.length > 0 ? parsed.favoriteTimeframes : def.favoriteTimeframes,
     favoriteTools: Array.isArray(parsed.favoriteTools) ? parsed.favoriteTools : def.favoriteTools,
+    recentTools: Array.isArray(parsed.recentTools) ? parsed.recentTools : [],
     favoriteIndicators: Array.isArray(parsed.favoriteIndicators) ? parsed.favoriteIndicators : def.favoriteIndicators,
     showFavoritesFloatingBar: parsed.showFavoritesFloatingBar ?? def.showFavoritesFloatingBar,
     // The old default spot covers the indicator list, so move it down once.

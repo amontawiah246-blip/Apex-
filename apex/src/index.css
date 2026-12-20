@@ -1,49 +1,46 @@
 @import "tailwindcss";
-@import "./ui/apple.css";
+@import "./ui/workspace.css";
 @import "./ui/theme.css";
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Apple's neutral greys in place of the blue-tinted slate scale. */
+/* TradingView-proportioned neutral slate scale */
 @theme {
-  --color-slate-50: #f9f9fb;
-  --color-slate-100: #f2f2f7;
-  --color-slate-200: #e5e5ea;
-  --color-slate-300: #d1d1d6;
-  --color-slate-400: #aeaeb2;
-  --color-slate-500: #6e6e73;
-  --color-slate-600: #48484a;
-  --color-slate-700: #3a3a3c;
-  --color-slate-800: #2c2c2e;
-  --color-slate-900: #1d1d1f;
-  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'DM Sans', system-ui, sans-serif;
-  --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', monospace;
+  --color-slate-50: #f8f9fd;
+  --color-slate-100: #f0f3fa;
+  --color-slate-200: #e0e3eb;
+  --color-slate-300: #d1d4dc;
+  --color-slate-400: #9598a1;
+  --color-slate-500: #6a6d78;
+  --color-slate-600: #434651;
+  --color-slate-700: #363a45;
+  --color-slate-800: #2a2e39;
+  --color-slate-900: #131722;
+  --font-sans: 'DM Sans', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 }
 
 @layer base {
   :root {
-    --font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Plus Jakarta Sans', system-ui, sans-serif;
-    
-    
-
+    --font-display: 'Plus Jakarta Sans', 'DM Sans', system-ui, -apple-system, sans-serif;
     --canvas-bg: #ffffff;
-    --surface-bg: #f2f2f7;
+    --surface-bg: #f8f9fd;
     --surface-elevated: #ffffff;
-    --border-hairline: #e5e5ea;
-    --text-primary: #1d1d1f;
-    --text-muted: #6e6e73;
-    --accent-primary: #0a84ff;
+    --border-hairline: #e0e3eb;
+    --text-primary: #131722;
+    --text-muted: #6a6d78;
+    --accent-primary: #2962ff;
     --bull-color: #089981;
     --bear-color: #f23645;
   }
 
   .dark {
-    --canvas-bg: #000000;
-    --surface-bg: #1c1c1e;
-    --surface-elevated: #2c2c2e;
-    --border-hairline: #38383a;
-    --text-primary: #e2e8f0;
-    --text-muted: #98989f;
-    --accent-primary: #0a84ff;
+    --canvas-bg: #131722;
+    --surface-bg: #131722;
+    --surface-elevated: #1e222d;
+    --border-hairline: #2a2e39;
+    --text-primary: #d1d4dc;
+    --text-muted: #868993;
+    --accent-primary: #2962ff;
     --bull-color: #089981;
     --bear-color: #f23645;
   }

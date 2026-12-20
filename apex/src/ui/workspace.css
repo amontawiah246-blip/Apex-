@@ -1,0 +1,270 @@
+/* ------------------------------------------------------------------------------------------
+ * ApexChart TradingView-Style Docked Workspace Layer (replaces apple.css floating glass shell).
+ * Flat, hairline-separated surfaces with ApexChart cobalt (#2962FF) accent and sharp radii.
+ * ------------------------------------------------------------------------------------------ */
+
+:root {
+  --tv-bg: #ffffff;
+  --tv-pane-bg: #ffffff;
+  --tv-toolbar-bg: #ffffff;
+  --tv-surface-2: #f8f9fd;
+  --tv-divider: #e0e3eb;
+  --tv-hover: #f0f3fa;
+  --tv-active-bg: #e3ecff;
+  --tv-text: #131722;
+  --tv-text-muted: #6a6d78;
+  --tv-text-subtle: #9598a1;
+  --tv-accent: #2962ff;
+  --tv-accent-hover: #1e53e5;
+  --tv-bull: #089981;
+  --tv-bear: #f23645;
+  --tv-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-apple: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.dark {
+  --tv-bg: #131722;
+  --tv-pane-bg: #131722;
+  --tv-toolbar-bg: #131722;
+  --tv-surface-2: #1e222d;
+  --tv-divider: #2a2e39;
+  --tv-hover: #2a2e39;
+  --tv-active-bg: rgba(41, 98, 255, 0.22);
+  --tv-text: #d1d4dc;
+  --tv-text-muted: #868993;
+  --tv-text-subtle: #5d606b;
+  --tv-accent: #2962ff;
+  --tv-accent-hover: #4075ff;
+  --tv-bull: #089981;
+  --tv-bear: #f23645;
+}
+
+/* Remove floating-chrome offsets globally: every panel is docked inside the CSS Grid. */
+.stage-single,
+.stage-multi {
+  --chrome-top: 0px;
+  --chrome-left: 0px;
+  padding: 0;
+}
+
+/* Neutralize legacy .glass surfaces into flat hairline-bordered TradingView chrome. */
+.glass {
+  position: relative;
+  background: var(--tv-toolbar-bg);
+  border: 1px solid var(--tv-divider);
+  box-shadow: none;
+}
+.glass::before {
+  content: none !important;
+}
+
+/* Subtle interactive feedback without playful bouncing. */
+.tv-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  border-radius: 4px;
+  color: var(--tv-text);
+  transition: background-color 0.12s ease, color 0.12s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.tv-btn:hover:not(:disabled) {
+  background: var(--tv-hover);
+}
+.tv-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.tv-btn-active {
+  background: var(--tv-active-bg);
+  color: var(--tv-accent);
+}
+.tv-btn-active:hover:not(:disabled) {
+  background: var(--tv-active-bg);
+}
+
+/* Drag-resize splitters between docked workspace panes. */
+.tv-resizer-x {
+  width: 4px;
+  flex: none;
+  cursor: col-resize;
+  background: transparent;
+  position: relative;
+  z-index: 25;
+  touch-action: none;
+  transition: background-color 0.12s ease;
+}
+.tv-resizer-x::after {
+  content: '';
+  position: absolute;
+  inset: 0 -2px;
+}
+.tv-resizer-x:hover,
+.tv-resizer-x[data-dragging='true'] {
+  background: var(--tv-accent);
+}
+
+.tv-resizer-y {
+  height: 4px;
+  flex: none;
+  cursor: row-resize;
+  background: var(--tv-divider);
+  position: relative;
+  z-index: 25;
+  touch-action: none;
+  transition: background-color 0.12s ease;
+}
+.tv-resizer-y::after {
+  content: '';
+  position: absolute;
+  inset: -3px 0;
+}
+.tv-resizer-y:hover,
+.tv-resizer-y[data-dragging='true'] {
+  background: var(--tv-accent);
+}
+
+/* Keep scrollbars unobtrusive in docked rails. */
+.rail-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.rail-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* Crisp flat active divider inside TopToolbar & DateRangeFooter. */
+.tv-sep {
+  width: 1px;
+  height: 20px;
+  background: var(--tv-divider);
+  flex: none;
+}
+
+html,
+body {
+  overscroll-behavior: none;
+  background: var(--tv-bg);
+  color: var(--tv-text);
+}
+
+/* ---- AI orb (preserved for AI command entry) ---- */
+.ai-orb {
+  display: grid;
+  place-items: center;
+  color: #fff;
+  isolation: isolate;
+}
+.ai-orb-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  z-index: -1;
+  background: conic-gradient(from 0deg, #2962ff, #6b8cff, #2962ff);
+  animation: ai-spin 5s linear infinite;
+}
+.ai-orb::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border-radius: 9999px;
+  z-index: -1;
+  background: #131722;
+}
+.ai-orb-star {
+  animation: ai-pulse 2.4s ease-in-out infinite;
+}
+@keyframes ai-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes ai-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.92;
+  }
+  50% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-orb-ring,
+  .ai-orb-star {
+    animation: none;
+  }
+}
+
+/* ---- Prices ---- */
+.price-text {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1, 'zero' 0;
+  letter-spacing: -0.01em;
+  font-weight: 500;
+  transition: color 0.45s ease;
+}
+.price-pip {
+  opacity: 0.65;
+}
+.price-text.tick-up {
+  color: var(--tv-bull);
+  transition: none;
+}
+.price-text.tick-down {
+  color: var(--tv-bear);
+  transition: none;
+}
+.change-pill {
+  display: inline-block;
+  min-width: 62px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  text-align: right;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.change-pill.up {
+  color: #089981;
+  background: rgba(8, 153, 129, 0.12);
+}
+.change-pill.down {
+  color: #f23645;
+  background: rgba(242, 54, 69, 0.12);
+}
+.change-pill.flat {
+  color: var(--tv-text-muted);
+  background: transparent;
+}
+.dark .change-pill.up {
+  color: #26a69a;
+  background: rgba(38, 166, 154, 0.16);
+}
+.dark .change-pill.down {
+  color: #ef5350;
+  background: rgba(239, 83, 80, 0.16);
+}
+
+/* Flat desktop dialogs/menus override legacy heavy glass elevation */
+@media (min-width: 600px) {
+  .ui-drawer.ui-sheet {
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    border-top: 0 !important;
+  }
+}
+
+/* Prevent horizontal clipping on desktop while scrolling inside split panes */
+.tv-workspace-grid {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--tv-divider);
+}

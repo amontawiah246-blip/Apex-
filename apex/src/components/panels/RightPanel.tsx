@@ -60,6 +60,8 @@ interface RightPanelProps {
   hoverBar: Bar | null;
   hoverIndVals: Record<string, { label: string; color: string; value: number | null }[]>;
   collapsed: boolean;
+  width?: number;
+  onResizeWidth?: (width: number) => void;
   mobileOpen?: boolean;
   onCloseMobile?: () => void;
   onToggleCollapse: () => void;
@@ -120,6 +122,8 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   hoverBar,
   hoverIndVals,
   collapsed,
+  width = 320,
+  onResizeWidth,
   mobileOpen,
   onCloseMobile,
   onToggleCollapse,
@@ -155,6 +159,8 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   const [newListName, setNewListName] = useState('');
   const [activeTickerDetail, setActiveTickerDetail] = useState<TickerSnapshot | null>(null);
   const [alertSubTab, setAlertSubTab] = useState<'active' | 'log'>('active');
+
+  const [draggingResize, setDraggingResize] = useState(false);
 
   // Prices are only streamed while the panel can be seen; a hidden panel must not re-render.
   const wideQuery = '(min-width: 600px)';
@@ -1081,7 +1087,10 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   );
 
   const tabRail = (
-    <div className="w-10 flex flex-col items-center py-2 gap-1.5 bg-surface border-l border-line shrink-0">
+    <div
+      data-testid="right-rail"
+      className="w-[44px] flex flex-col items-center py-2 gap-1 bg-surface border-l border-line shrink-0"
+    >
       {tabItems.map((t) => {
         const active = !collapsed && tab === t.id;
         return (
@@ -1097,9 +1106,9 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                 if (collapsed) onToggleCollapse();
               }
             }}
-            className={`w-8 h-8 flex items-center justify-center rounded transition-colors ${
+            className={`w-[34px] h-[34px] flex items-center justify-center rounded transition-colors ${
               active
-                ? 'bg-accent text-white'
+                ? 'bg-[var(--tv-active-bg)] text-accent'
                 : 'text-ink-2 hover:text-ink hover:bg-fill'
             }`}
           >
@@ -1110,14 +1119,58 @@ export const RightPanel: React.FC<RightPanelProps> = ({
     </div>
   );
 
+  const clampedWidth = Math.max(260, Math.min(460, width));
+
+  const startResize = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!onResizeWidth) return;
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = clampedWidth;
+    setDraggingResize(true);
+    const onMove = (ev: PointerEvent) => {
+      const next = Math.max(260, Math.min(460, Math.round(startW + (startX - ev.clientX))));
+      onResizeWidth(next);
+    };
+    const onUp = () => {
+      setDraggingResize(false);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
   return (
     <>
-      {/* Desktop Right Panel (>=600px) */}
-      <div className="hidden min-[600px]:flex h-full shrink-0">
+      {/* Desktop & Tablet Right Rail + Docked/Slide-Over Panel (>=600px) */}
+      <div className="hidden min-[600px]:flex relative h-full shrink-0">
         {!collapsed && (
-          <div className="w-[290px] h-full flex border-l border-line overflow-hidden">
-            {panelBody}
-          </div>
+          <>
+            {/* Tablet portrait (600-1023px): slide-over drawer so chart never gets squeezed */}
+            <div
+              onClick={onToggleCollapse}
+              className="fixed inset-0 top-[44px] right-[44px] z-30 bg-black/25 lg:hidden"
+            />
+            <div
+              data-testid="right-panel"
+              style={{ width: `${clampedWidth}px` }}
+              className="max-[1023px]:fixed max-[1023px]:top-[44px] max-[1023px]:bottom-0 max-[1023px]:right-[44px] max-[1023px]:z-40 max-[1023px]:shadow-float lg:h-full flex border-l border-line bg-surface overflow-hidden shrink-0"
+            >
+              {onResizeWidth && (
+                <div
+                  role="separator"
+                  aria-orientation="vertical"
+                  aria-label="Resize right panel"
+                  data-dragging={draggingResize ? 'true' : undefined}
+                  onPointerDown={startResize}
+                  className="hidden lg:block tv-resizer-x"
+                />
+              )}
+              <div className="flex-1 min-w-0 h-full flex overflow-hidden">
+                {panelBody}
+              </div>
+            </div>
+          </>
         )}
         {tabRail}
       </div>

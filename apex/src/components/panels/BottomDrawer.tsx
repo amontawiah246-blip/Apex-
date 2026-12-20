@@ -6,6 +6,8 @@ import {
   ChevronUp,
   Code2,
   Grid,
+  Maximize2,
+  Minimize2,
   Play,
   Plus,
   RefreshCw,
@@ -52,6 +54,8 @@ export type BottomTab = 'paper' | 'script' | 'screener' | 'heatmap';
 interface BottomDrawerProps {
   activeTab: BottomTab;
   open: boolean;
+  height?: number;
+  onResizeHeight?: (h: number) => void;
   activeSlot: ChartSlotConfig;
   latestPrices: Record<string, number>;
   bestQuotes: Record<string, { bid: number; ask: number }>;
@@ -93,6 +97,8 @@ interface ScreenerTechCache {
 export const BottomDrawer: React.FC<BottomDrawerProps> = ({
   activeTab,
   open,
+  height = 260,
+  onResizeHeight,
   activeSlot,
   latestPrices,
   bestQuotes,
@@ -122,6 +128,8 @@ export const BottomDrawer: React.FC<BottomDrawerProps> = ({
   onSelectSymbol,
 }) => {
   const activeAccount = replayActive ? replayPaperAccount : paperAccount;
+  const [draggingResize, setDraggingResize] = useState(false);
+  const [maximized, setMaximized] = useState(false);
 
   // Paper trading form state
   const [orderSide, setOrderSide] = useState<'buy' | 'sell'>('buy');
@@ -484,19 +492,57 @@ export const BottomDrawer: React.FC<BottomDrawerProps> = ({
     ? selectedScript.enabledOnSlots.includes(activeSlot.id)
     : false;
 
+  const clampedHeight = maximized
+    ? Math.max(360, Math.round(typeof window !== 'undefined' ? window.innerHeight * 0.62 : 480))
+    : Math.max(160, Math.min(520, height));
+
+  const startResizeY = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!onResizeHeight) return;
+    e.preventDefault();
+    const startY = e.clientY;
+    const startH = clampedHeight;
+    setMaximized(false);
+    setDraggingResize(true);
+    const onMove = (ev: PointerEvent) => {
+      const next = Math.max(160, Math.min(520, Math.round(startH + (startY - ev.clientY))));
+      onResizeHeight(next);
+    };
+    const onUp = () => {
+      setDraggingResize(false);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
   return (
     <section
-      className={`ui-drawer flex flex-col bg-surface border-t border-line transition-all shrink-0 ${
-        open ? 'ui-sheet ui-sheet-in h-[300px] max-[599px]:h-[90dvh]' : 'h-8'
+      data-testid="bottom-drawer"
+      style={open && typeof window !== 'undefined' && window.innerWidth >= 600 ? { height: `${clampedHeight}px` } : undefined}
+      className={`ui-drawer flex flex-col bg-surface border-t border-line shrink-0 ${
+        open ? 'ui-sheet ui-sheet-in max-[599px]:h-[90dvh]' : 'h-[34px]'
       }`}
     >
+      {/* Desktop vertical drag-resize handle */}
+      {open && onResizeHeight && (
+        <div
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label="Resize bottom panel"
+          data-dragging={draggingResize ? 'true' : undefined}
+          onPointerDown={startResizeY}
+          className="hidden min-[600px]:block tv-resizer-y"
+        />
+      )}
+
       {/* Tab Bar */}
-      <div data-sheet-handle className="ui-drawer-bar h-8 flex items-center justify-between gap-2 px-2.5 border-b border-line select-none shrink-0 overflow-x-auto no-scrollbar">
-        <div className="flex items-center gap-1 shrink-0">
+      <div data-sheet-handle className="ui-drawer-bar h-[34px] flex items-center justify-between gap-2 px-2 border-b border-line select-none shrink-0 overflow-x-auto no-scrollbar">
+        <div className="flex items-center gap-0.5 h-full shrink-0">
           {[
             {
               id: 'paper' as const,
-              label: replayActive ? 'Replay Paper' : 'Paper Trading',
+              label: replayActive ? 'Replay Trading' : 'Trading Panel',
               icon: <Wallet className="w-3.5 h-3.5" />,
             },
             {
@@ -519,33 +565,36 @@ export const BottomDrawer: React.FC<BottomDrawerProps> = ({
                     if (!open) onToggleOpen();
                   }
                 }}
-                className={`flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-full transition-colors whitespace-nowrap ${
+                className={`relative h-full flex items-center gap-1.5 px-2.5 text-[12px] font-medium transition-colors whitespace-nowrap ${
                   active
-                    ? 'text-accent bg-accent/10'
+                    ? 'text-accent'
                     : 'text-ink-2 hover:text-ink'
                 }`}
               >
                 {t.icon}
                 <span>{t.label}</span>
+                {active && (
+                  <span className="absolute bottom-0 inset-x-1 h-[2px] bg-accent" />
+                )}
               </button>
             );
           })}
         </div>
 
-        <div className="flex items-center gap-3 text-xs shrink-0">
+        <div className="flex items-center gap-2 text-xs shrink-0">
           <div className="hidden md:flex items-center gap-3 font-mono-tabular text-[11px]">
             {replayActive && (
-              <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-500 font-semibold">
+              <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 font-semibold">
                 REPLAY PAPER
               </span>
             )}
-            <span className="text-ink-2">
-              Equity{' '}
+            <span className="text-ink-2 whitespace-nowrap">
+              <span className="hidden lg:inline">Equity </span>
               <span className="text-ink font-semibold">
                 {formatCurrency(totalEquity)}
               </span>
             </span>
-            <span className="text-ink-2">
+            <span className="hidden lg:inline text-ink-2 whitespace-nowrap">
               Open P&L{' '}
               <span className={unrealizedPnl >= 0 ? 'text-[#089981]' : 'text-[#F23645]'}>
                 {unrealizedPnl >= 0 ? '+' : ''}
@@ -553,12 +602,27 @@ export const BottomDrawer: React.FC<BottomDrawerProps> = ({
               </span>
             </span>
           </div>
+          {open && (
+            <button
+              type="button"
+              onClick={() => setMaximized((m) => !m)}
+              className="hidden min-[600px]:inline-flex shrink-0 h-6 w-6 items-center justify-center rounded text-ink-2 hover:text-ink hover:bg-fill"
+              title={maximized ? 'Restore panel height' : 'Maximize panel'}
+              aria-label={maximized ? 'Restore panel height' : 'Maximize panel'}
+            >
+              {maximized ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            </button>
+          )}
           <button
             type="button"
-            onClick={onToggleOpen}
+            onClick={() => {
+              setMaximized(false);
+              onToggleOpen();
+            }}
             data-sheet-close={open ? true : undefined}
-            className="shrink-0 p-1 text-ink-2 hover:text-ink"
-            title={open ? 'Collapse Drawer' : 'Expand Drawer'}
+            className="shrink-0 h-6 w-6 inline-flex items-center justify-center rounded text-ink-2 hover:text-ink hover:bg-fill"
+            title={open ? 'Collapse Panel' : 'Expand Panel'}
+            aria-label={open ? 'Collapse Panel' : 'Expand Panel'}
           >
             {open ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
           </button>

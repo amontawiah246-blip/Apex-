@@ -902,12 +902,12 @@ export const ChartPane: React.FC<ChartPaneProps> = ({
       {/* Top-Left OHLCV & Main-Pane Indicator Legend */}
       <div
         style={{
-          left: `calc(var(--chrome-left, 0px) + ${scaleLeft ? 80 : 10}px)`,
-          top: 'calc(var(--chrome-top, 0px) + 8px)',
+          left: `${scaleLeft ? 78 : 10}px`,
+          top: '6px',
         }}
-        className="absolute z-10 pointer-events-none flex flex-col gap-1 max-w-[calc(100%-96px-var(--chrome-left,0px))]"
+        className="absolute z-10 pointer-events-none flex flex-col gap-0.5 max-w-[calc(100%-92px)]"
       >
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 pointer-events-auto bg-surface/80 border border-line/40 backdrop-blur-xs rounded px-1.5 py-0.5 w-fit">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 pointer-events-auto bg-surface/65 backdrop-blur-[2px] rounded px-1.5 py-0.5 w-fit">
           {chartSettings.statusLine.showSymbol && (
             <>
               <button

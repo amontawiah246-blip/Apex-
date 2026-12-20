@@ -40,7 +40,7 @@ export const FloatingTimeframeBar: React.FC<FloatingTimeframeBarProps> = ({
         maxWidth: 'calc(100% - 8px)',
       }}
       data-testid="timeframe-bar"
-      className="glass absolute z-30 flex items-center gap-0.5 rounded-full border border-line/70 shadow-sm px-1.5 py-1 select-none touch-none"
+      className="absolute z-30 flex items-center gap-0.5 rounded-md bg-elevated border border-line shadow-float px-1 py-1 select-none touch-none"
     >
       <div
         onPointerDown={(e) => {

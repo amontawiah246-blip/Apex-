@@ -1,0 +1,27 @@
+ApexChart — Third-Party Software Notices
+========================================
+
+1. TradingView Lightweight Charts (lightweight-charts 5.2.1)
+   License: Apache License, Version 2.0
+   Copyright 2023 TradingView, Inc.
+   https://github.com/tradingview/lightweight-charts
+   https://www.apache.org/licenses/LICENSE-2.0
+
+   Notice: This product includes software developed by TradingView, Inc.
+   ("Lightweight Charts"). Lightweight Charts is licensed under the
+   Apache License, Version 2.0; attribution logo rendering is disabled
+   in the chart configuration (`attributionLogo: false`), so this NOTICE
+   file and the in-app workspace menu attribution satisfy notice
+   retention alongside the full Apache-2.0 license text in
+   node_modules/lightweight-charts/LICENSE.
+
+2. Lucide Icons (lucide-react)
+   License: ISC License
+
+3. SEPARATE COMPLIANCE BLOCKER (NOT RESOLVED BY THIS NOTICE FILE)
+   PineTS (pinets 0.13.1) is licensed under AGPL-3.0-only.
+   If ApexChart is distributed publicly or deployed as a network service,
+   inclusion of AGPL-3.0-only code triggers separate copyleft obligations
+   requiring either a commercial licence from the copyright holder,
+   full AGPL-3.0 source compliance, or replacement of the dependency.
+   This NOTICE file does NOT resolve the AGPL-3.0-only obligation.

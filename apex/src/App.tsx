@@ -105,6 +105,7 @@ import { formatFullTimestamp, formatPrice, timeframeToMs } from './utils/format'
 import { advanceReplay, intrabarSupported } from './utils/replay';
 import { TopToolbar } from './components/layout/TopToolbar';
 import { DrawingToolbar } from './components/layout/DrawingToolbar';
+import { DateRangeFooter, type RangeId } from './components/layout/DateRangeFooter';
 import { MobileNavBar, type MobilePrimaryTab } from './components/layout/MobileNavBar';
 import { ChartPane } from './components/chart/ChartPane';
 import { chartCapabilities } from './components/chart/chartCapabilities';
@@ -125,7 +126,7 @@ import { ChartSettingsModal } from './components/modals/ChartSettingsModal';
 import { SymbolDetailModal } from './components/modals/SymbolDetailModal';
 import { AnalysisHubSheet } from './components/modals/AnalysisHubSheet';
 import { TimeframeWheel } from './components/layout/TimeframeWheel';
-import { useChromeAutoHide } from './ui/chromeAutoHide';
+import { resetPaneToResponsiveView } from './utils/initialChartView';
 import {
   MobileExploreView,
   MobileMenuView,
@@ -177,7 +178,40 @@ export default function App() {
   const [drawingsHidden, setDrawingsHidden] = useState(false);
   const [showQuickTrade, setShowQuickTrade] = useState(false);
 
-  const [rightCollapsed, setRightCollapsed] = useState(false);
+  const [rightCollapsed, setRightCollapsed] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('apex.tvLayout.v1');
+      if (saved) {
+        const parsed = JSON.parse(saved) as { rightCollapsed?: boolean };
+        if (typeof parsed.rightCollapsed === 'boolean') return parsed.rightCollapsed;
+      }
+    } catch { /* ignore */ }
+    return typeof window !== 'undefined' ? window.innerWidth < 1280 : false;
+  });
+  const [rightWidth, setRightWidth] = useState<number>(() => {
+    try {
+      const saved = localStorage.getItem('apex.tvLayout.v1');
+      if (saved) {
+        const parsed = JSON.parse(saved) as { rightWidth?: number };
+        if (typeof parsed.rightWidth === 'number' && parsed.rightWidth >= 260 && parsed.rightWidth <= 460) {
+          return parsed.rightWidth;
+        }
+      }
+    } catch { /* ignore */ }
+    return 320;
+  });
+  const [bottomHeight, setBottomHeight] = useState<number>(() => {
+    try {
+      const saved = localStorage.getItem('apex.tvLayout.v1');
+      if (saved) {
+        const parsed = JSON.parse(saved) as { bottomHeight?: number };
+        if (typeof parsed.bottomHeight === 'number' && parsed.bottomHeight >= 160 && parsed.bottomHeight <= 520) {
+          return parsed.bottomHeight;
+        }
+      }
+    } catch { /* ignore */ }
+    return 260;
+  });
   const [bottomOpen, setBottomOpen] = useState(false);
   const [bottomTab, setBottomTab] = useState<BottomTab>('paper');
   const [pineEditor, setPineEditor] = useState<{ open: boolean; scriptId: string | null; ai?: boolean; backtest?: boolean }>({ open: false, scriptId: null });
@@ -189,6 +223,7 @@ export default function App() {
   const [pineResults, setPineResults] = useState<import('./types/trading').PineExecutionResult[]>([]);
   const [mobileTab, setMobileTab] = useState<MobilePrimaryTab>('chart');
   const stageRef = useRef<HTMLDivElement>(null);
+  const slotContainerRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const [mobileDrawOpen, setMobileDrawOpen] = useState(false);
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
   const [hubOpen, setHubOpen] = useState(false);
@@ -1917,8 +1952,57 @@ export default function App() {
       : selectionBySlot[activeSlot.id] ?? null;
 
   const activeCurrentPrice = latestPrices[`${activeSlot.provider}:${activeSlot.symbol}`] || 0;
-  // Toolbars step aside while the chart is being worked; they stay put while a tool is armed.
-  useChromeAutoHide(stageRef, activeTool !== 'cursor' && activeTool !== 'crosshair');
+
+  // Persist docked panel dimensions & collapse state across reloads.
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        'apex.tvLayout.v1',
+        JSON.stringify({ rightWidth, rightCollapsed, bottomHeight })
+      );
+    } catch { /* ignore */ }
+  }, [rightWidth, rightCollapsed, bottomHeight]);
+
+  // Auto-collapse RightPanel smoothly when viewport shrinks below 1024px so tablet chart never gets crushed.
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 1023px)');
+    const onResize = () => {
+      if (mq.matches) setRightCollapsed(true);
+    };
+    mq.addEventListener('change', onResize);
+    return () => mq.removeEventListener('change', onResize);
+  }, []);
+
+  const handleSelectDateRange = useCallback(
+    (range: RangeId) => {
+      const handle = canvasHandlesRef.current[activeSlot.id];
+      if (!handle) return;
+      if (range === 'ALL') {
+        handle.resetView();
+        return;
+      }
+      const now = Date.now();
+      const day = 86_400_000;
+      const offsetMap: Record<Exclude<RangeId, 'ALL'>, number> = {
+        '1D': day,
+        '5D': 5 * day,
+        '1M': 30 * day,
+        '3M': 90 * day,
+        '6M': 180 * day,
+        YTD: Math.max(day, now - new Date(new Date().getFullYear(), 0, 1).getTime()),
+        '1Y': 365 * day,
+      };
+      const targetMs = now - offsetMap[range];
+      handle.goToTime(targetMs);
+    },
+    [activeSlot.id]
+  );
+
+  const handleResetActiveView = useCallback(() => {
+    const paneEl = slotContainerRefs.current[activeSlot.id];
+    const handle = canvasHandlesRef.current[activeSlot.id];
+    resetPaneToResponsiveView(handle, paneEl?.clientWidth);
+  }, [activeSlot.id]);
 
   const activeReplayAcct = workspace.replayPaperAccount;
   const activeAccountKey: PaperAccountKey = activeSlotIsReplay ? 'replayPaperAccount' : 'paperAccount';
@@ -2097,149 +2181,157 @@ export default function App() {
         </div>
       )}
 
-      {/* Middle Workspace (Always visible on >=600px desktop; visible on <600px when Chart tab active) */}
+      {/* Full-width Docked Top Toolbar (>=600px, TradingView Row 1) */}
+      <div className="max-[599px]:hidden shrink-0 w-full">
+        <TopToolbar
+          onOpenAi={() => setAiOpen(true)}
+          activeSlot={activeSlot}
+          layout={workspace.layout}
+          sync={workspace.sync}
+          isDark={workspace.theme === 'dark'}
+          replayActive={activeSlotIsReplay}
+          showQuickTrade={showQuickTrade}
+          favoriteTimeframes={workspace.favoriteTimeframes}
+          namedLayouts={workspace.namedLayouts}
+          canUndo={undoStack.length > 0}
+          canRedo={redoStack.length > 0}
+          onUndo={handleUndo}
+          onRedo={handleRedo}
+          onOpenSymbolSearch={() => setSymbolModal({ open: true, mode: 'switch' })}
+          onChangeTimeframe={handleChangeTimeframe}
+          onToggleFavoriteTimeframe={toggleFavoriteTimeframe}
+          showTimeframePanel={Boolean(workspace.showFavoriteTimeframesBar)}
+          onToggleTimeframePanel={toggleTimeframePanel}
+          onChangeChartType={(ct: ChartType) => updateSlot(activeSlot.id, { chartType: ct })}
+          onOpenIndicators={() => setIndicatorsOpen(true)}
+          onOpenCompare={() => setSymbolModal({ open: true, mode: 'compare' })}
+          onOpenAlertModal={() => setAlertModal({ open: true })}
+          onToggleReplay={toggleReplayForActiveSlot}
+          onToggleQuickTrade={() => setShowQuickTrade((v) => !v)}
+          onChangeLayout={(layout) => setWorkspace((prev) => ({ ...prev, layout }))}
+          onToggleSync={(key: keyof SyncOptions) =>
+            setWorkspace((prev) => ({
+              ...prev,
+              sync: { ...prev.sync, [key]: !prev.sync[key] },
+            }))
+          }
+          onSaveNamedLayout={(name) =>
+            setWorkspace((prev) => ({
+              ...prev,
+              namedLayouts: [
+                {
+                  id: `nl_${Date.now()}`,
+                  name,
+                  savedAt: Date.now(),
+                  layout: prev.layout,
+                  slots: prev.slots,
+                },
+                ...prev.namedLayouts,
+              ],
+            }))
+          }
+          onLoadNamedLayout={(id) =>
+            setWorkspace((prev) => {
+              const found = prev.namedLayouts.find((n) => n.id === id);
+              if (!found) return prev;
+              return { ...prev, layout: found.layout, slots: found.slots };
+            })
+          }
+          onDeleteNamedLayout={(id) =>
+            setWorkspace((prev) => ({
+              ...prev,
+              namedLayouts: prev.namedLayouts.filter((n) => n.id !== id),
+            }))
+          }
+          onGoToTime={(ms) => canvasHandlesRef.current[activeSlot.id]?.goToTime(ms)}
+          onOpenChartSettings={() => setSettingsOpen(true)}
+          onTakeSnapshot={handleTakeSnapshot}
+          onToggleTheme={() =>
+            setWorkspace((prev) => ({ ...prev, theme: prev.theme === 'dark' ? 'light' : 'dark' }))
+          }
+          onExportWorkspace={handleExportWorkspace}
+          onImportWorkspace={handleImportWorkspace}
+          onOpenTechnicals={() => openSymbolDetailForSlot(activeSlot, 'technicals')}
+          onOpenAnalysisHub={() => setHubOpen(true)}
+        />
+      </div>
+
+      {/* Main Docked Workspace Body (Left Rail | Central Column[Chart + Footer + Bottom] | Right Panel + Rail) */}
       <div
         className={`${
           mobileTab === 'chart' ? 'flex-1 flex' : 'hidden min-[600px]:flex flex-1'
-        } min-h-0 overflow-hidden relative`}
+        } min-h-0 min-w-0 overflow-hidden relative bg-surface`}
       >
-        <div className="relative flex flex-1 min-w-0 min-h-0">
-      {/* Phones have no top bar: its tools live in the bottom bar and the Analysis hub. */}
-      <div className="chrome chrome-top max-[599px]:hidden absolute inset-x-0 top-0 z-30 pointer-events-none">
-      <TopToolbar
-        onOpenAi={() => setAiOpen(true)}
-        activeSlot={activeSlot}
-        layout={workspace.layout}
-        sync={workspace.sync}
-        isDark={workspace.theme === 'dark'}
-        replayActive={activeSlotIsReplay}
-        showQuickTrade={showQuickTrade}
-        favoriteTimeframes={workspace.favoriteTimeframes}
-        namedLayouts={workspace.namedLayouts}
-        canUndo={undoStack.length > 0}
-        canRedo={redoStack.length > 0}
-        onUndo={handleUndo}
-        onRedo={handleRedo}
-        onOpenSymbolSearch={() => setSymbolModal({ open: true, mode: 'switch' })}
-        onChangeTimeframe={handleChangeTimeframe}
-        onToggleFavoriteTimeframe={toggleFavoriteTimeframe}
-        showTimeframePanel={Boolean(workspace.showFavoriteTimeframesBar)}
-        onToggleTimeframePanel={toggleTimeframePanel}
-        onChangeChartType={(ct: ChartType) => updateSlot(activeSlot.id, { chartType: ct })}
-        onOpenIndicators={() => setIndicatorsOpen(true)}
-        onOpenCompare={() => setSymbolModal({ open: true, mode: 'compare' })}
-        onOpenAlertModal={() => setAlertModal({ open: true })}
-        onToggleReplay={toggleReplayForActiveSlot}
-        onToggleQuickTrade={() => setShowQuickTrade((v) => !v)}
-        onChangeLayout={(layout) => setWorkspace((prev) => ({ ...prev, layout }))}
-        onToggleSync={(key: keyof SyncOptions) =>
-          setWorkspace((prev) => ({
-            ...prev,
-            sync: { ...prev.sync, [key]: !prev.sync[key] },
-          }))
-        }
-        onSaveNamedLayout={(name) =>
-          setWorkspace((prev) => ({
-            ...prev,
-            namedLayouts: [
-              {
-                id: `nl_${Date.now()}`,
-                name,
-                savedAt: Date.now(),
-                layout: prev.layout,
-                slots: prev.slots,
-              },
-              ...prev.namedLayouts,
-            ],
-          }))
-        }
-        onLoadNamedLayout={(id) =>
-          setWorkspace((prev) => {
-            const found = prev.namedLayouts.find((n) => n.id === id);
-            if (!found) return prev;
-            return { ...prev, layout: found.layout, slots: found.slots };
-          })
-        }
-        onDeleteNamedLayout={(id) =>
-          setWorkspace((prev) => ({
-            ...prev,
-            namedLayouts: prev.namedLayouts.filter((n) => n.id !== id),
-          }))
-        }
-        onGoToTime={(ms) => canvasHandlesRef.current[activeSlot.id]?.goToTime(ms)}
-        onOpenChartSettings={() => setSettingsOpen(true)}
-        onTakeSnapshot={handleTakeSnapshot}
-        onToggleTheme={() =>
-          setWorkspace((prev) => ({ ...prev, theme: prev.theme === 'dark' ? 'light' : 'dark' }))
-        }
-        onExportWorkspace={handleExportWorkspace}
-        onImportWorkspace={handleImportWorkspace}
-        onOpenTechnicals={() => openSymbolDetailForSlot(activeSlot, 'technicals')}
-        onOpenAnalysisHub={() => setHubOpen(true)}
-      />
-      </div>
-
         {chartCapabilities.drawingTools && (
-        <DrawingToolbar
-          activeTool={activeTool}
-          cursorMode={cursorMode}
-          magnetStrength={magnetStrength}
-          snapToIndicators={snapToIndicators}
-          stayInDrawingMode={stayInDrawingMode}
-          drawingsLocked={drawingsLocked}
-          drawingsHidden={drawingsHidden}
-          favoriteTools={workspace.favoriteTools}
-          recentTools={workspace.recentTools ?? []}
-          showFavoritesFloatingBar={Boolean(workspace.showFavoritesFloatingBar)}
-          mobileOpen={mobileDrawOpen}
-          onCloseMobile={() => setMobileDrawOpen(false)}
-          onSelectTool={selectTool}
-          onChangeCursorMode={setCursorMode}
-          onCycleMagnet={() =>
-            setMagnetStrength((m) => (m === 'off' ? 'weak' : m === 'weak' ? 'strong' : 'off'))
-          }
-          onToggleSnapToIndicators={() => setSnapToIndicators((v) => !v)}
-          onToggleStayInDrawing={() => setStayInDrawingMode((v) => !v)}
-          onToggleLockAll={() => setDrawingsLocked((v) => !v)}
-          onToggleHideAll={() => setDrawingsHidden((v) => !v)}
-          onToggleFavoriteTool={(tool) =>
-            setWorkspace((prev) => ({
-              ...prev,
-              favoriteTools: prev.favoriteTools.includes(tool)
-                ? prev.favoriteTools.filter((t) => t !== tool)
-                : [...prev.favoriteTools, tool],
-            }))
-          }
-          onToggleFavoritesFloatingBar={() =>
-            setWorkspace((prev) => ({
-              ...prev,
-              showFavoritesFloatingBar: !prev.showFavoritesFloatingBar,
-            }))
-          }
-          onZoomOut={() => canvasHandlesRef.current[activeSlot.id]?.zoomOut()}
-          onClearAllDrawings={() => commitDrawingsWithUndo(activeSlot.id, [], [])}
-        />
+          <DrawingToolbar
+            activeTool={activeTool}
+            cursorMode={cursorMode}
+            magnetStrength={magnetStrength}
+            snapToIndicators={snapToIndicators}
+            stayInDrawingMode={stayInDrawingMode}
+            drawingsLocked={drawingsLocked}
+            drawingsHidden={drawingsHidden}
+            favoriteTools={workspace.favoriteTools}
+            recentTools={workspace.recentTools ?? []}
+            showFavoritesFloatingBar={Boolean(workspace.showFavoritesFloatingBar)}
+            mobileOpen={mobileDrawOpen}
+            onCloseMobile={() => setMobileDrawOpen(false)}
+            onSelectTool={selectTool}
+            onChangeCursorMode={setCursorMode}
+            onCycleMagnet={() =>
+              setMagnetStrength((m) => (m === 'off' ? 'weak' : m === 'weak' ? 'strong' : 'off'))
+            }
+            onToggleSnapToIndicators={() => setSnapToIndicators((v) => !v)}
+            onToggleStayInDrawing={() => setStayInDrawingMode((v) => !v)}
+            onToggleLockAll={() => setDrawingsLocked((v) => !v)}
+            onToggleHideAll={() => setDrawingsHidden((v) => !v)}
+            onToggleFavoriteTool={(tool) =>
+              setWorkspace((prev) => ({
+                ...prev,
+                favoriteTools: prev.favoriteTools.includes(tool)
+                  ? prev.favoriteTools.filter((t) => t !== tool)
+                  : [...prev.favoriteTools, tool],
+              }))
+            }
+            onToggleFavoritesFloatingBar={() =>
+              setWorkspace((prev) => ({
+                ...prev,
+                showFavoritesFloatingBar: !prev.showFavoritesFloatingBar,
+              }))
+            }
+            onZoomOut={() => canvasHandlesRef.current[activeSlot.id]?.zoomOut()}
+            onClearAllDrawings={() => commitDrawingsWithUndo(activeSlot.id, [], [])}
+          />
         )}
 
-        {/* Multi-Chart Canvas Grid */}
-        <main
-          data-chart-surface
-          className={`flex-1 grid ${visibleSlots.length > 1 ? 'stage-multi' : 'stage-single'} ${gridClass} max-[599px]:!grid-cols-1 max-[599px]:!grid-rows-1 max-[599px]:mb-[60px] min-w-0 min-h-0 bg-fill gap-px`}
-        >
-          {visibleSlots.map((slot, idx) => {
-            const slotReplay = replaySessions[slot.id] ?? null;
-            const isReplaySlot = slotReplay !== null;
-            const spanClass = workspace.layout === '1+2' && idx === 0 ? 'min-[600px]:row-span-2' : '';
-            const mobileVisClass = slot.id === activeSlot.id ? '' : 'max-[599px]:hidden';
-            const slotAcct = isReplaySlot ? workspace.replayPaperAccount : workspace.paperAccount;
-            const slotPositions = isReplaySlot
-              ? slotAcct.positions.filter((p) => !p.slotId || p.slotId === slot.id)
-              : slotAcct.positions;
-            const slotOrders = isReplaySlot
-              ? slotAcct.orders.filter((o) => !o.slotId || o.slotId === slot.id)
-              : slotAcct.orders;
-            return (
-              <div key={slot.id} className={`min-w-0 min-h-0 ${spanClass} ${mobileVisClass}`}>
+        {/* Central Workspace Column: Chart Canvas -> DateRangeFooter -> Docked Resizable BottomPanel */}
+        <div className="relative flex flex-1 flex-col min-w-0 min-h-0 overflow-hidden">
+          <div className="relative flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
+            {/* Multi-Chart Canvas Grid */}
+            <main
+              data-chart-surface
+              className={`flex-1 grid ${visibleSlots.length > 1 ? 'stage-multi' : 'stage-single'} ${gridClass} max-[599px]:!grid-cols-1 max-[599px]:!grid-rows-1 min-w-0 min-h-0 bg-line gap-px`}
+            >
+              {visibleSlots.map((slot, idx) => {
+                const slotReplay = replaySessions[slot.id] ?? null;
+                const isReplaySlot = slotReplay !== null;
+                const spanClass = workspace.layout === '1+2' && idx === 0 ? 'min-[600px]:row-span-2' : '';
+                const mobileVisClass = slot.id === activeSlot.id ? '' : 'max-[599px]:hidden';
+                const slotAcct = isReplaySlot ? workspace.replayPaperAccount : workspace.paperAccount;
+                const slotPositions = isReplaySlot
+                  ? slotAcct.positions.filter((p) => !p.slotId || p.slotId === slot.id)
+                  : slotAcct.positions;
+                const slotOrders = isReplaySlot
+                  ? slotAcct.orders.filter((o) => !o.slotId || o.slotId === slot.id)
+                  : slotAcct.orders;
+                return (
+                  <div
+                    key={slot.id}
+                    ref={(el) => {
+                      slotContainerRefs.current[slot.id] = el;
+                    }}
+                    className={`min-w-0 min-h-0 ${spanClass} ${mobileVisClass}`}
+                  >
                 <ChartPane
                   slot={slot}
                   onOpenChartSettings={() => setSettingsOpen(true)}
@@ -2414,19 +2506,16 @@ export default function App() {
 
         {chartCapabilities.drawingTools && (
           <FloatingFavoritesBar
-            // Part of the chart area, so it leaves the screen with the chart. It stays on screen
-            // while a tool is armed so the tool can be changed; on phones it clears the symbol header
-            // and legend (and slides clear of the drawing's floating toolbar when active).
             visible={Boolean(workspace.showFavoritesFloatingBar) && !mobilePanelOpen}
-            minTop={window.innerWidth < 600 ? (barTool ? 136 : 84) : 4}
-            bottomReserve={window.innerWidth < 600 ? 104 : 4}
+            minTop={window.innerWidth < 600 ? (barTool ? 116 : 64) : 8}
+            bottomReserve={window.innerWidth < 600 ? 52 : 8}
             favoriteTools={workspace.favoriteTools}
             activeTool={activeTool}
             position={(() => {
               const p = workspace.favoriteBarPos;
               const isPhone = window.innerWidth < 600;
-              if (isPhone && (!p || (p.x === 72 && p.y === 150))) return { x: 8, y: 582 };
-              return p || { x: isPhone ? 8 : 72, y: isPhone ? 582 : 150 };
+              if (isPhone && (!p || (p.x === 72 && p.y === 150) || (p.x === 16 && p.y === 120))) return { x: 8, y: 12 };
+              return p || { x: isPhone ? 8 : 16, y: isPhone ? 12 : 120 };
             })()}
             onSelectTool={selectTool}
             onChangePosition={(pos) => setWorkspace((prev) => ({ ...prev, favoriteBarPos: pos }))}
@@ -2436,31 +2525,35 @@ export default function App() {
 
         <FloatingTimeframeBar
           visible={Boolean(workspace.showFavoriteTimeframesBar) && !mobilePanelOpen}
-          minTop={window.innerWidth < 600 ? (barTool ? 136 : 84) : 4}
-          bottomReserve={window.innerWidth < 600 ? 104 : 4}
+          minTop={window.innerWidth < 600 ? (barTool ? 116 : 64) : 8}
+          bottomReserve={window.innerWidth < 600 ? 52 : 8}
           favorites={workspace.favoriteTimeframes}
           current={activeSlot.timeframe}
           position={(() => {
             const p = workspace.favoriteTfBarPos;
             const isPhone = window.innerWidth < 600;
-            if (isPhone && (!p || (p.x === 72 && p.y === 206))) return { x: 8, y: 632 };
-            return p || { x: isPhone ? 8 : 72, y: isPhone ? 632 : 206 };
+            if (isPhone && (!p || (p.x === 72 && p.y === 206))) return { x: 8, y: 60 };
+            return p || { x: isPhone ? 8 : 16, y: isPhone ? 60 : 172 };
           })()}
           onSelect={handleChangeTimeframe}
           onChangePosition={(pos) => setWorkspace((prev) => ({ ...prev, favoriteTfBarPos: pos }))}
           onClose={() => setWorkspace((prev) => ({ ...prev, showFavoriteTimeframesBar: false }))}
         />
+          </div>
 
-      {/* Mobile Chart Action Bar (<600px, right above MobileNavBar) */}
+      {/* Flat Docked Mobile Chart Action Bar (<600px, sits cleanly below chart canvas & above MobileNavBar) */}
       {mobileTab === 'chart' && barTool && (
-        <div className="glass min-[600px]:hidden absolute inset-x-2.5 bottom-1.5 z-30 h-12 rounded-full px-2 flex items-center gap-1 text-ink select-none">
+        <div
+          data-testid="mobile-action-bar"
+          className="min-[600px]:hidden shrink-0 h-[48px] border-t border-line bg-surface px-2 flex items-center gap-1 text-ink select-none"
+        >
           <button
             type="button"
             title="Choose drawing tool"
             onClick={() => setMobileDrawOpen(true)}
-            className="p-1.5 rounded-lg bg-fill"
+            className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-md bg-fill active:bg-hover"
           >
-            <ToolIcon tool={barTool} className="w-6 h-6" />
+            <ToolIcon tool={barTool} className="w-5 h-5" />
           </button>
           <div className="flex-1" />
           <button
@@ -2469,18 +2562,18 @@ export default function App() {
             onClick={() =>
               setMagnetStrength((m) => (m === 'off' ? 'weak' : m === 'weak' ? 'strong' : 'off'))
             }
-            className={`relative p-2.5 rounded-lg ${magnetStrength !== 'off' ? 'text-accent' : ''}`}
+            className={`relative min-w-[40px] min-h-[40px] flex items-center justify-center rounded-md active:bg-hover ${magnetStrength !== 'off' ? 'text-accent' : ''}`}
           >
             <Magnet className="w-5 h-5" />
             {magnetStrength === 'strong' && (
-              <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-accent" />
+              <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-accent" />
             )}
           </button>
           <button
             type="button"
             title="Keep drawing"
             onClick={() => setStayInDrawingMode((v) => !v)}
-            className={`p-2.5 rounded-lg ${stayInDrawingMode ? 'text-accent' : ''}`}
+            className={`min-w-[40px] min-h-[40px] flex items-center justify-center rounded-md active:bg-hover ${stayInDrawingMode ? 'text-accent' : ''}`}
           >
             {stayInDrawingMode ? <Lock className="w-5 h-5" /> : <Unlock className="w-5 h-5" />}
           </button>
@@ -2488,12 +2581,12 @@ export default function App() {
             type="button"
             title={drawingsHidden ? 'Show drawings' : 'Hide drawings'}
             onClick={() => setDrawingsHidden((v) => !v)}
-            className={`p-2.5 rounded-lg ${drawingsHidden ? 'text-accent' : ''}`}
+            className={`min-w-[40px] min-h-[40px] flex items-center justify-center rounded-md active:bg-hover ${drawingsHidden ? 'text-accent' : ''}`}
           >
             {drawingsHidden ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
           </button>
-          <div className="w-px h-5 bg-fill" />
-          <button type="button" title="Object tree" onClick={openObjectTree} className="p-2.5 rounded-lg">
+          <div className="w-px h-5 bg-line" />
+          <button type="button" title="Object tree" onClick={openObjectTree} className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-md active:bg-hover">
             <Layers className="w-5 h-5" />
           </button>
           <button
@@ -2503,7 +2596,7 @@ export default function App() {
               if (document.fullscreenElement) void document.exitFullscreen?.();
               else void document.documentElement.requestFullscreen?.().catch(() => {});
             }}
-            className="p-2.5 rounded-lg"
+            className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-md active:bg-hover"
           >
             <Maximize className="w-5 h-5" />
           </button>
@@ -2511,8 +2604,11 @@ export default function App() {
       )}
 
       {mobileTab === 'chart' && !barTool && (
-        <div className="glass min-[600px]:hidden absolute inset-x-2.5 bottom-1.5 z-30 h-12 rounded-full px-1.5 flex items-center justify-between gap-1 select-none">
-          <div className="flex min-w-0 items-center gap-1">
+        <div
+          data-testid="mobile-action-bar"
+          className="min-[600px]:hidden shrink-0 h-[48px] border-t border-line bg-surface px-1.5 flex items-center justify-between gap-1 select-none"
+        >
+          <div className="flex min-w-0 items-center gap-0.5">
           <SymbolWheel
             items={workspace.watchlist.map((w) => ({
               provider: w.provider,
@@ -2540,20 +2636,22 @@ export default function App() {
           />
           <AiSparkle onClick={() => setAiOpen(true)} size={32} />
           </div>
-          <div className="flex shrink-0 items-center">
+          <div className="flex shrink-0 items-center gap-0.5">
             <button
               type="button"
               onClick={() => setMobileDrawOpen(true)}
               title="Drawings"
-              className="p-1.5 rounded-lg text-ink active:bg-fill"
+              aria-label="Drawings"
+              className="min-w-[34px] min-h-[38px] flex items-center justify-center rounded-md text-ink active:bg-hover"
             >
-              <PenLine className="w-4 h-4 text-accent" />
+              <PenLine className="w-[18px] h-[18px] text-accent" />
             </button>
             <button
               type="button"
               onClick={() => setIndicatorsOpen(true)}
               title="Indicators"
-              className="px-1.5 py-1.5 rounded-lg text-xs font-semibold italic text-ink active:bg-fill flex items-center gap-1"
+              aria-label="Indicators"
+              className="min-w-[36px] min-h-[38px] px-1 flex items-center justify-center gap-0.5 rounded-md text-[12px] font-semibold italic text-ink active:bg-hover"
             >
               <Activity className="w-3.5 h-3.5 text-[#089981]" />
               <span>fx</span>
@@ -2562,17 +2660,19 @@ export default function App() {
               type="button"
               onClick={() => setHubOpen(true)}
               title="Analysis hub"
-              className="p-1.5 rounded-lg text-ink active:bg-fill"
+              aria-label="Analysis hub"
+              className="min-w-[34px] min-h-[38px] flex items-center justify-center rounded-md text-ink active:bg-hover"
             >
               <MoreHorizontal className="w-5 h-5" />
             </button>
-            <div className="mx-0 h-5 w-px bg-fill" />
+            <div className="mx-0.5 h-5 w-px bg-line" />
             <button
               type="button"
               onClick={handleUndo}
               disabled={undoStack.length === 0}
               title="Undo"
-              className="p-1.5 rounded-lg text-ink disabled:opacity-30"
+              aria-label="Undo"
+              className="min-w-[32px] min-h-[38px] flex items-center justify-center rounded-md text-ink active:bg-hover disabled:opacity-30"
             >
               <Undo2 className="w-4 h-4" />
             </button>
@@ -2581,7 +2681,8 @@ export default function App() {
               onClick={handleRedo}
               disabled={redoStack.length === 0}
               title="Redo"
-              className="p-1.5 rounded-lg text-ink disabled:opacity-30"
+              aria-label="Redo"
+              className="min-w-[32px] min-h-[38px] flex items-center justify-center rounded-md text-ink active:bg-hover disabled:opacity-30"
             >
               <Redo2 className="w-4 h-4" />
             </button>
@@ -2589,6 +2690,141 @@ export default function App() {
         </div>
       )}
 
+          {/* Docked TradingView Date-Range Footer */}
+          <DateRangeFooter
+            timezone={workspace.chartSettings.timezone}
+            priceScaleMode={activeSlot.priceScaleMode}
+            autoScale={activeSlot.autoScale}
+            invertScale={Boolean(workspace.chartSettings.scales.invert)}
+            onSelectRange={handleSelectDateRange}
+            onGoToDate={(ms) => canvasHandlesRef.current[activeSlot.id]?.goToTime(ms)}
+            onChangeTimezone={(tz) =>
+              setWorkspace((prev) => ({
+                ...prev,
+                chartSettings: { ...prev.chartSettings, timezone: tz },
+              }))
+            }
+            onChangeScaleMode={(mode) => updateSlot(activeSlot.id, { priceScaleMode: mode })}
+            onToggleAutoScale={() => updateSlot(activeSlot.id, { autoScale: !activeSlot.autoScale })}
+            onToggleInvertScale={() =>
+              setWorkspace((prev) => ({
+                ...prev,
+                chartSettings: {
+                  ...prev.chartSettings,
+                  scales: { ...prev.chartSettings.scales, invert: !prev.chartSettings.scales.invert },
+                },
+              }))
+            }
+            onResetView={handleResetActiveView}
+            onToggleFullscreen={() => {
+              if (document.fullscreenElement) void document.exitFullscreen?.();
+              else void document.documentElement.requestFullscreen?.().catch(() => {});
+            }}
+          />
+
+          {/* Docked Resizable Bottom Panel inside Central Column (NEVER overlaps LeftRail or RightPanel) */}
+          <div
+            className={bottomOpen ? 'ui-drawer-wrap shrink-0 min-[600px]:block' : 'hidden min-[600px]:block shrink-0'}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setBottomOpen(false);
+            }}
+          >
+            <BottomDrawer
+              activeTab={bottomTab}
+              open={bottomOpen}
+              height={bottomHeight}
+              onResizeHeight={setBottomHeight}
+              activeSlot={activeSlot}
+              latestPrices={latestPrices}
+              bestQuotes={bestQuotes}
+              paperAccount={workspace.paperAccount}
+              replayActive={activeSlotIsReplay}
+              replayPaperAccount={workspace.replayPaperAccount}
+              activeMarketPriceOverride={activeSlotIsReplay ? activeReplayPriceRes : null}
+              markPriceForPosition={markPriceForActiveAccount}
+              timezone={workspace.chartSettings.timezone}
+              strategySettings={workspace.strategySettings}
+              savedScreens={workspace.savedScreens}
+              customScripts={workspace.customScripts}
+              prefillOrderPrice={prefillOrderPrice}
+              onChangeTab={setBottomTab}
+              onToggleOpen={() => setBottomOpen((v) => !v)}
+              onPlacePaperOrder={(ord) => handlePlacePaperOrder(ord, activeSlot.id)}
+              onClosePosition={(posId) => handleClosePosition(posId, activeAccountKey)}
+              onCancelOrder={(orderId) => handleCancelOrder(orderId, activeAccountKey)}
+              onResetPaperAccount={(startingBalance, feeRate, slippagePct) => {
+                setWorkspace((prev) => {
+                  const next = resetPaperAccountState(prev, {
+                    accountKey: activeAccountKey,
+                    startingBalance,
+                    feeRate,
+                    slippagePct,
+                    createEmpty: createEmptyPaperAccount,
+                  });
+                  workspaceRef.current = next;
+                  return next;
+                });
+              }}
+              onUpdatePaperSettings={(feeRate, slippagePct) => {
+                setWorkspace((prev) => {
+                  const next = updatePaperAccountSettingsState(prev, {
+                    accountKey: activeAccountKey,
+                    feeRate,
+                    slippagePct,
+                  });
+                  workspaceRef.current = next;
+                  return next;
+                });
+              }}
+              onUpdateStrategySettings={(next) =>
+                setWorkspace((prev) => ({ ...prev, strategySettings: next }))
+              }
+              onSaveScreen={(scr) =>
+                setWorkspace((prev) => ({ ...prev, savedScreens: [...prev.savedScreens, scr] }))
+              }
+              onDeleteScreen={(id) =>
+                setWorkspace((prev) => ({
+                  ...prev,
+                  savedScreens: prev.savedScreens.filter((s) => s.id !== id),
+                }))
+              }
+              onSaveScript={(script: CustomScript) =>
+                setWorkspace((prev) => ({
+                  ...prev,
+                  customScripts: prev.customScripts.map((s) => (s.id === script.id ? script : s)),
+                }))
+              }
+              onToggleScriptOnSlot={(scriptId, slotId) =>
+                setWorkspace((prev) => ({
+                  ...prev,
+                  customScripts: prev.customScripts.map((sc) => {
+                    if (sc.id !== scriptId) return sc;
+                    const exists = sc.enabledOnSlots.includes(slotId);
+                    return {
+                      ...sc,
+                      enabledOnSlots: exists
+                        ? sc.enabledOnSlots.filter((id) => id !== slotId)
+                        : [...sc.enabledOnSlots, slotId],
+                    };
+                  }),
+                }))
+              }
+              onCreateScript={() => {
+                const newScript: CustomScript = {
+                  id: `script_${Date.now()}`,
+                  name: `Custom Script ${workspace.customScripts.length + 1}`,
+                  enabledOnSlots: [],
+                  updatedAt: Date.now(),
+                  code: `//@version=5\nindicator("Custom SMA Ribbon", overlay=true)\nconst sma20 = ta.sma(close, 20);\nconst sma50 = ta.sma(close, 50);\nplot(sma20, "SMA 20", "#2962FF", 2);\nplot(sma50, "SMA 50", "#089981", 2);`,
+                };
+                setWorkspace((prev) => ({
+                  ...prev,
+                  customScripts: [newScript, ...prev.customScripts],
+                }));
+              }}
+              onSelectSymbol={handleSelectSymbol}
+            />
+          </div>
         </div>
 
         <RightPanel
@@ -2602,6 +2838,8 @@ export default function App() {
           hoverBar={hoverSnapshot.bar}
           hoverIndVals={hoverSnapshot.vals}
           collapsed={rightCollapsed}
+          width={rightWidth}
+          onResizeWidth={setRightWidth}
           mobileOpen={mobilePanelOpen}
           requestedTab={requestedRightTab}
           onCloseMobile={() => setMobilePanelOpen(false)}
@@ -2687,13 +2925,8 @@ export default function App() {
         />
       </div>
 
-      <div
-        className={bottomOpen ? 'ui-drawer-wrap block' : 'hidden min-[600px]:block'}
-        onClick={(e) => {
-          if (e.target === e.currentTarget) setBottomOpen(false);
-        }}
-      >
-        {aiOpen && <AiPanel getChartShare={getChartShare} onApplyActions={applyAiActions} onClose={() => setAiOpen(false)} getLibrary={() => (workspaceRef.current.indicatorLibrary || []).map((e) => ({ id: e.id, name: e.name, kind: e.kind, code: e.code, description: e.description }))} />}
+      {/* Overlay dialogs: AI Assistant & Position Trade Dialog */}
+      {aiOpen && <AiPanel getChartShare={getChartShare} onApplyActions={applyAiActions} onClose={() => setAiOpen(false)} getLibrary={() => (workspaceRef.current.indicatorLibrary || []).map((e) => ({ id: e.id, name: e.name, kind: e.kind, code: e.code, description: e.description }))} />}
       {(() => {
         const d = tradeDrawingId ? activeSlot.drawings.find((x) => x.id === tradeDrawingId) : null;
         if (!d) return null;
@@ -2726,100 +2959,6 @@ export default function App() {
           />
         );
       })()}
-      <BottomDrawer
-          activeTab={bottomTab}
-          open={bottomOpen}
-        activeSlot={activeSlot}
-        latestPrices={latestPrices}
-        bestQuotes={bestQuotes}
-        paperAccount={workspace.paperAccount}
-        replayActive={activeSlotIsReplay}
-        replayPaperAccount={workspace.replayPaperAccount}
-        activeMarketPriceOverride={activeSlotIsReplay ? activeReplayPriceRes : null}
-        markPriceForPosition={markPriceForActiveAccount}
-        timezone={workspace.chartSettings.timezone}
-        strategySettings={workspace.strategySettings}
-        savedScreens={workspace.savedScreens}
-        customScripts={workspace.customScripts}
-        prefillOrderPrice={prefillOrderPrice}
-        onChangeTab={setBottomTab}
-        onToggleOpen={() => setBottomOpen((v) => !v)}
-        onPlacePaperOrder={(ord) => handlePlacePaperOrder(ord, activeSlot.id)}
-        onClosePosition={(posId) => handleClosePosition(posId, activeAccountKey)}
-        onCancelOrder={(orderId) => handleCancelOrder(orderId, activeAccountKey)}
-        onResetPaperAccount={(startingBalance, feeRate, slippagePct) => {
-          setWorkspace((prev) => {
-            const next = resetPaperAccountState(prev, {
-              accountKey: activeAccountKey,
-              startingBalance,
-              feeRate,
-              slippagePct,
-              createEmpty: createEmptyPaperAccount,
-            });
-            workspaceRef.current = next;
-            return next;
-          });
-        }}
-        onUpdatePaperSettings={(feeRate, slippagePct) => {
-          setWorkspace((prev) => {
-            const next = updatePaperAccountSettingsState(prev, {
-              accountKey: activeAccountKey,
-              feeRate,
-              slippagePct,
-            });
-            workspaceRef.current = next;
-            return next;
-          });
-        }}
-        onUpdateStrategySettings={(next) =>
-          setWorkspace((prev) => ({ ...prev, strategySettings: next }))
-        }
-        onSaveScreen={(scr) =>
-          setWorkspace((prev) => ({ ...prev, savedScreens: [...prev.savedScreens, scr] }))
-        }
-        onDeleteScreen={(id) =>
-          setWorkspace((prev) => ({
-            ...prev,
-            savedScreens: prev.savedScreens.filter((s) => s.id !== id),
-          }))
-        }
-        onSaveScript={(script: CustomScript) =>
-          setWorkspace((prev) => ({
-            ...prev,
-            customScripts: prev.customScripts.map((s) => (s.id === script.id ? script : s)),
-          }))
-        }
-        onToggleScriptOnSlot={(scriptId, slotId) =>
-          setWorkspace((prev) => ({
-            ...prev,
-            customScripts: prev.customScripts.map((sc) => {
-              if (sc.id !== scriptId) return sc;
-              const exists = sc.enabledOnSlots.includes(slotId);
-              return {
-                ...sc,
-                enabledOnSlots: exists
-                  ? sc.enabledOnSlots.filter((id) => id !== slotId)
-                  : [...sc.enabledOnSlots, slotId],
-              };
-            }),
-          }))
-        }
-        onCreateScript={() => {
-          const newScript: CustomScript = {
-            id: `script_${Date.now()}`,
-            name: `Custom Script ${workspace.customScripts.length + 1}`,
-            enabledOnSlots: [],
-            updatedAt: Date.now(),
-            code: `//@version=5\nindicator("Custom SMA Ribbon", overlay=true)\nconst sma20 = ta.sma(close, 20);\nconst sma50 = ta.sma(close, 50);\nplot(sma20, "SMA 20", "#2962FF", 2);\nplot(sma50, "SMA 50", "#089981", 2);`,
-          };
-          setWorkspace((prev) => ({
-            ...prev,
-            customScripts: [newScript, ...prev.customScripts],
-          }));
-        }}
-        onSelectSymbol={handleSelectSymbol}
-      />
-      </div>
 
       {/* Mobile Primary 5-Tab Bottom Navigation (<600px) */}
       {/* Phone: while a replay runs, its controls take the place of the tab bar and the symbol/timeframe panel above stays. */}

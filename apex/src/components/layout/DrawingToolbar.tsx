@@ -222,6 +222,7 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
   onClearAllDrawings,
 }) => {
   const [openFlyout, setOpenFlyout] = useState<string | null>(null);
+  const [flyoutTop, setFlyoutTop] = useState(52);
   const [toolSearch, setToolSearch] = useState('');
   const [confirmClear, setConfirmClear] = useState(false);
   const [localShowFavBar, setLocalShowFavBar] = useState(false);
@@ -229,6 +230,17 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
   const toggleFavBar = () => {
     if (onToggleFavoritesFloatingBar) onToggleFavoritesFloatingBar();
     else setLocalShowFavBar((v) => !v);
+  };
+  const openFlyoutFromEl = (id: string, el: HTMLElement | null) => {
+    if (openFlyout === id) {
+      setOpenFlyout(null);
+      return;
+    }
+    if (el) {
+      const rect = el.getBoundingClientRect();
+      setFlyoutTop(Math.max(48, Math.min(window.innerHeight - 280, rect.top)));
+    }
+    setOpenFlyout(id);
   };
   const [lastToolPerGroup, setLastToolPerGroup] = useState<Record<string, DrawingToolType>>({
     lines: 'trendline',
@@ -259,8 +271,8 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
   }, [toolSearch]);
 
   const btnBase =
-    'w-8 h-8 flex items-center justify-center rounded-full transition-colors relative shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
-  const activeCls = 'bg-accent text-white';
+    'w-[34px] h-[34px] flex items-center justify-center rounded transition-colors relative shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
+  const activeCls = 'bg-[var(--tv-active-bg)] text-accent';
   const idleCls = 'text-ink-2 hover:text-ink hover:bg-fill';
 
   const pickTool = (tool: DrawingToolType) => {
@@ -278,7 +290,7 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
       <div
         key={t.id}
         className={`flex items-center justify-between px-2.5 py-1.5 text-xs transition-colors ${
-          active ? 'text-accent bg-accent/10 font-semibold' : 'text-ink hover:bg-fill'
+          active ? 'text-accent bg-[var(--tv-active-bg)] font-semibold' : 'text-ink hover:bg-fill'
         }`}
       >
         <button
@@ -299,7 +311,7 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
         </button>
         <div className="flex items-center gap-1.5 shrink-0">
           {shortcut && (
-            <kbd className="text-[10px] font-mono tabular-nums text-ink-3 px-1 py-0.5 rounded bg-fill/80">
+            <kbd className="text-[10px] font-mono tabular-nums text-ink-3 px-1 py-0.5 rounded bg-fill">
               {shortcut}
             </kbd>
           )}
@@ -308,7 +320,7 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
             aria-label={isFav ? `Unstar ${t.label}` : `Star ${t.label}`}
             title={isFav ? 'Remove from Favorite Tools' : 'Star Favorite Tool'}
             onClick={() => onToggleFavoriteTool(t.id)}
-            className={`p-0.5 rounded ${isFav ? 'text-amber-400' : 'text-ink-3 hover:text-amber-400'}`}
+            className={`p-0.5 rounded ${isFav ? 'text-accent' : 'text-ink-3 hover:text-accent'}`}
           >
             <Star className="w-3 h-3" fill={isFav ? 'currentColor' : 'none'} />
           </button>
@@ -319,13 +331,13 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
 
   return (
     <>
-      {/* Desktop Left Drawing Rail (>=600px) */}
-      {/* An open flyout must sit above the click-away layer below, or its tools cannot be picked. */}
+      {/* Desktop Left Docked Drawing Rail (>=600px, never overlaps bottom panel or shrinks below 34px) */}
       <aside
         aria-label="Drawing toolbar"
-        className={`glass draw-pill hidden min-[600px]:flex absolute left-2.5 top-[62px] ${
+        data-testid="drawing-toolbar"
+        className={`hidden min-[600px]:flex relative ${
           openFlyout ? 'z-50' : 'z-20'
-        } w-11 flex-col items-center py-2 gap-1 rounded-[22px] select-none`}
+        } h-full w-[44px] lg:w-[48px] shrink-0 flex-col items-center border-r border-line bg-surface py-1.5 gap-0.5 overflow-y-auto overflow-x-visible rail-scroll select-none`}
       >
         {/* Cursor & Mode Flyout */}
         <div className="relative">
@@ -333,9 +345,9 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
             type="button"
             aria-label="Cursor mode"
             title={`Cursor (${cursorMode}) · Esc to exit drawing`}
-            onClick={() => {
+            onClick={(e) => {
               onSelectTool('cursor');
-              setOpenFlyout(openFlyout === 'cursor' ? null : 'cursor');
+              openFlyoutFromEl('cursor', e.currentTarget);
             }}
             className={`${btnBase} ${
               activeTool === 'cursor' || activeTool === 'crosshair' ? activeCls : idleCls
@@ -350,7 +362,10 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
           </button>
 
           {openFlyout === 'cursor' && (
-            <div className="absolute left-10 top-0 z-50 w-44 py-1.5 rounded-lg bg-elevated border border-line shadow-xl">
+            <div
+              style={{ top: `${flyoutTop}px` }}
+              className="fixed left-[46px] lg:left-[50px] z-50 w-44 py-1.5 rounded-md bg-elevated border border-line shadow-float"
+            >
               <div className="px-3 py-1 text-[10px] font-semibold text-ink-2">
                 Cursor Style
               </div>
@@ -390,9 +405,9 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
             type="button"
             aria-label="Search drawing tools"
             title="Find Drawing Tool"
-            onClick={() => {
+            onClick={(e) => {
               setToolSearch('');
-              setOpenFlyout(openFlyout === 'search' ? null : 'search');
+              openFlyoutFromEl('search', e.currentTarget);
             }}
             className={`${btnBase} ${openFlyout === 'search' ? activeCls : idleCls}`}
           >
@@ -400,7 +415,10 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
           </button>
 
           {openFlyout === 'search' && (
-            <div className="absolute left-10 top-0 z-50 w-64 max-h-[70vh] flex flex-col rounded-lg bg-elevated border border-line shadow-xl overflow-hidden">
+            <div
+              style={{ top: `${flyoutTop}px` }}
+              className="fixed left-[46px] lg:left-[50px] z-50 w-64 max-h-[70vh] flex flex-col rounded-md bg-elevated border border-line shadow-float overflow-hidden"
+            >
               <div className="p-2 border-b border-line flex items-center gap-1.5">
                 <Search className="w-3.5 h-3.5 text-ink-3 shrink-0" />
                 <input
@@ -477,12 +495,12 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
                 type="button"
                 aria-label={grp.label}
                 title={`${grp.label} · ${primaryDef.label}${primaryShortcut ? ` (${primaryShortcut})` : ''}`}
-                onClick={() => {
+                onClick={(e) => {
                   if (openFlyout === grp.id) {
                     setOpenFlyout(null);
                   } else {
                     onSelectTool(primaryTool);
-                    setOpenFlyout(grp.id);
+                    openFlyoutFromEl(grp.id, e.currentTarget);
                   }
                 }}
                 className={`${btnBase} ${groupActive ? activeCls : idleCls}`}
@@ -492,7 +510,10 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
               </button>
 
               {openFlyout === grp.id && (
-                <div className="absolute left-10 top-0 z-50 w-64 max-h-[68vh] overflow-y-auto py-1.5 rounded-lg bg-elevated border border-line shadow-xl">
+                <div
+                  style={{ top: `${Math.max(48, Math.min(window.innerHeight - 340, flyoutTop))}px` }}
+                  className="fixed left-[46px] lg:left-[50px] z-50 w-64 max-h-[68vh] overflow-y-auto py-1.5 rounded-md bg-elevated border border-line shadow-float"
+                >
                   <div className="px-3 py-1 text-[10px] font-semibold text-ink-2">
                     {grp.label}
                   </div>
@@ -534,10 +555,10 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
             onClick={onCycleMagnet}
             onContextMenu={(e) => {
               e.preventDefault();
-              setOpenFlyout(openFlyout === 'magnet' ? null : 'magnet');
+              openFlyoutFromEl('magnet', e.currentTarget);
             }}
             className={`${btnBase} ${
-              magnetStrength !== 'off' ? 'text-accent bg-accent/15' : idleCls
+              magnetStrength !== 'off' ? 'text-accent bg-[var(--tv-active-bg)]' : idleCls
             }`}
           >
             <Magnet className="w-4 h-4" />
@@ -547,7 +568,10 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
           </button>
 
           {openFlyout === 'magnet' && (
-            <div className="absolute left-10 top-0 z-50 w-48 p-2 rounded-lg bg-elevated border border-line shadow-xl text-xs space-y-1.5">
+            <div
+              style={{ top: `${flyoutTop}px` }}
+              className="fixed left-[46px] lg:left-[50px] z-50 w-48 p-2.5 rounded-md bg-elevated border border-line shadow-float text-xs space-y-1.5"
+            >
               <div className="font-semibold text-[10px] text-ink-3">Magnet Options</div>
               <label className="flex items-center justify-between cursor-pointer text-ink">
                 <span>Snap to Indicators</span>
@@ -617,7 +641,7 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
           aria-label="Toggle Floating Favorite Tools Strip"
           title="Toggle Floating Favorite Tools Strip"
           onClick={toggleFavBar}
-          className={`${btnBase} mt-auto ${isFavBarShown ? 'text-amber-400 bg-amber-400/10' : idleCls}`}
+          className={`${btnBase} mt-auto ${isFavBarShown ? 'text-accent bg-[var(--tv-active-bg)]' : idleCls}`}
         >
           <Star className="w-3.5 h-3.5" fill={isFavBarShown ? 'currentColor' : 'none'} />
         </button>

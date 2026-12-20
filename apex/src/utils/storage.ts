@@ -30,10 +30,10 @@ export const DEFAULT_CHART_SETTINGS: ChartSettings = {
     showLogo: true,
     showTitleMode: 'description',
     showMarketStatus: true,
-    showOHLC: false,
-    showChange: false,
-    showVolume: false,
-    numbersRev: 1,
+    showOHLC: true,
+    showChange: true,
+    showVolume: true,
+    numbersRev: 2,
     showIndicators: true,
   },
   scales: {
@@ -46,7 +46,7 @@ export const DEFAULT_CHART_SETTINGS: ChartSettings = {
     showIndicatorLabels: true,
     showSymbolNameLabel: false,
     showPlusButton: true,
-    textSize: 11,
+    textSize: 12,
   },
   canvas: {
     gridStyle: 'both',
@@ -217,8 +217,8 @@ export function createDefaultWorkspace(): WorkspaceState {
     favoriteTools: ['trendline', 'hline', 'rect', 'fib_retracement', 'long_position', 'short_position'],
     recentTools: [],
     favoriteIndicators: ['ema', 'rsi', 'macd', 'bollinger', 'volume'],
-    showFavoritesFloatingBar: true,
-    favoriteBarPos: { x: 72, y: 150 },
+    showFavoritesFloatingBar: typeof window !== 'undefined' ? window.innerWidth >= 600 : true,
+    favoriteBarPos: { x: 16, y: 120 },
     showFavoriteTimeframesBar: false,
     favoriteTfBarPos: { x: 72, y: 206 },
     publishedIdeas: [],
@@ -264,9 +264,11 @@ function hydrateStatusLine(
   def: ChartSettings['statusLine'],
   saved: Partial<ChartSettings['statusLine']> | undefined
 ): ChartSettings['statusLine'] {
-  const merged = { ...def, ...(saved || {}) };
-  if (saved && !saved.numbersRev) {
-    return { ...merged, showOHLC: false, showChange: false, showVolume: false, numbersRev: 1 };
+  if (!saved) return def;
+  const merged = { ...def, ...saved };
+  // Preserve explicit choices saved by the user; upgrade only legacy pre-numbersRev records.
+  if (!saved.numbersRev) {
+    return { ...merged, showOHLC: true, showChange: true, showVolume: true, numbersRev: 2 };
   }
   return merged;
 }

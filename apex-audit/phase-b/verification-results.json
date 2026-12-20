@@ -1,0 +1,1435 @@
+{
+  "generatedAt": "2026-12-20T14:43:38.674Z",
+  "viewports": {
+    "desktop-1920": {
+      "name": "desktop-1920",
+      "width": 1920,
+      "height": 1080,
+      "dpr": 1,
+      "dark": {
+        "vw": 1920,
+        "vh": 1080,
+        "dpr": 1,
+        "isDark": true,
+        "overflowX": false,
+        "scrollW": 1920,
+        "clientW": 1920,
+        "topToolbar": {
+          "x": 0,
+          "y": 0,
+          "w": 1920,
+          "h": 44,
+          "right": 1920,
+          "bottom": 44
+        },
+        "drawingToolbar": {
+          "x": 0,
+          "y": 44,
+          "w": 48,
+          "h": 1036,
+          "right": 48,
+          "bottom": 1080
+        },
+        "dateRangeFooter": {
+          "x": 48,
+          "y": 1016,
+          "w": 1508,
+          "h": 30,
+          "right": 1556,
+          "bottom": 1046
+        },
+        "rightRail": {
+          "x": 1876,
+          "y": 44,
+          "w": 44,
+          "h": 1036,
+          "right": 1920,
+          "bottom": 1080
+        },
+        "rightPanel": {
+          "x": 1556,
+          "y": 44,
+          "w": 320,
+          "h": 1036,
+          "right": 1876,
+          "bottom": 1080
+        },
+        "bottomDrawer": {
+          "x": 48,
+          "y": 1046,
+          "w": 1508,
+          "h": 34,
+          "right": 1556,
+          "bottom": 1080
+        },
+        "mobileActionBar": null,
+        "mobileNavBar": null,
+        "main": {
+          "x": 48,
+          "y": 44,
+          "w": 1508,
+          "h": 972,
+          "right": 1556,
+          "bottom": 1016
+        },
+        "plotWidthPct": 78.5,
+        "plotHeightPct": 90,
+        "canvases": [
+          {
+            "cssW": 1436,
+            "cssH": 733,
+            "pxW": 1436,
+            "pxH": 733,
+            "ratioX": 1,
+            "ratioY": 1
+          },
+          {
+            "cssW": 1436,
+            "cssH": 733,
+            "pxW": 1436,
+            "pxH": 733,
+            "ratioX": 1,
+            "ratioY": 1
+          },
+          {
+            "cssW": 1436,
+            "cssH": 210,
+            "pxW": 1436,
+            "pxH": 210,
+            "ratioX": 1,
+            "ratioY": 1
+          },
+          {
+            "cssW": 1436,
+            "cssH": 210,
+            "pxW": 1436,
+            "pxH": 210,
+            "ratioX": 1,
+            "ratioY": 1
+          }
+        ],
+        "savedView": {
+          "barSpacing": 13.33,
+          "rightOffset": 8
+        },
+        "tvLayout": {
+          "rightWidth": 320,
+          "rightCollapsed": false,
+          "bottomHeight": 260
+        },
+        "buttonsUnder28": []
+      },
+      "light": {
+        "vw": 1920,
+        "vh": 1080,
+        "dpr": 1,
+        "isDark": false,
+        "overflowX": false,
+        "scrollW": 1920,
+        "clientW": 1920,
+        "topToolbar": {
+          "x": 0,
+          "y": 0,
+          "w": 1920,
+          "h": 44,
+          "right": 1920,
+          "bottom": 44
+        },
+        "drawingToolbar": {
+          "x": 0,
+          "y": 44,
+          "w": 48,
+          "h": 1036,
+          "right": 48,
+          "bottom": 1080
+        },
+        "dateRangeFooter": {
+          "x": 48,
+          "y": 1016,
+          "w": 1508,
+          "h": 30,
+          "right": 1556,
+          "bottom": 1046
+        },
+        "rightRail": {
+          "x": 1876,
+          "y": 44,
+          "w": 44,
+          "h": 1036,
+          "right": 1920,
+          "bottom": 1080
+        },
+        "rightPanel": {
+          "x": 1556,
+          "y": 44,
+          "w": 320,
+          "h": 1036,
+          "right": 1876,
+          "bottom": 1080
+        },
+        "bottomDrawer": {
+          "x": 48,
+          "y": 1046,
+          "w": 1508,
+          "h": 34,
+          "right": 1556,
+          "bottom": 1080
+        },
+        "mobileActionBar": null,
+        "mobileNavBar": null,
+        "main": {
+          "x": 48,
+          "y": 44,
+          "w": 1508,
+          "h": 972,
+          "right": 1556,
+          "bottom": 1016
+        },
+        "plotWidthPct": 78.5,
+        "plotHeightPct": 90,
+        "canvases": [
+          {
+            "cssW": 1436,
+            "cssH": 733,
+            "pxW": 1436,
+            "pxH": 733,
+            "ratioX": 1,
+            "ratioY": 1
+          },
+          {
+            "cssW": 1436,
+            "cssH": 733,
+            "pxW": 1436,
+            "pxH": 733,
+            "ratioX": 1,
+            "ratioY": 1
+          },
+          {
+            "cssW": 1436,
+            "cssH": 210,
+            "pxW": 1436,
+            "pxH": 210,
+            "ratioX": 1,
+            "ratioY": 1
+          },
+          {
+            "cssW": 1436,
+            "cssH": 210,
+            "pxW": 1436,
+            "pxH": 210,
+            "ratioX": 1,
+            "ratioY": 1
+          }
+        ],
+        "savedView": {
+          "barSpacing": 13.33,
+          "rightOffset": 8
+        },
+        "tvLayout": {
+          "rightWidth": 320,
+          "rightCollapsed": false,
+          "bottomHeight": 260
+        },
+        "buttonsUnder28": []
+      },
+      "consoleErrors": [
+        "WebSocket connection to 'ws://127.0.0.1:24678/?token=v0KW3fNIz3Y-' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+        "[vite] failed to connect to websocket (Error: WebSocket closed without opened.). ",
+        "WebSocket connection to 'ws://127.0.0.1:24678/?token=v0KW3fNIz3Y-' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+        "[vite] failed to connect to websocket (Error: WebSocket closed without opened.). "
+      ],
+      "pageErrors": [
+        "WebSocket closed without opened.",
+        "WebSocket closed without opened."
+      ],
+      "interactive": {}
+    },
+    "desktop-1440": {
+      "name": "desktop-1440",
+      "width": 1440,
+      "height": 900,
+      "dpr": 1,
+      "dark": {
+        "vw": 1440,
+        "vh": 900,
+        "dpr": 1,
+        "isDark": true,
+        "overflowX": false,
+        "scrollW": 1440,
+        "clientW": 1440,
+        "topToolbar": {
+          "x": 0,
+          "y": 0,
+          "w": 1440,
+          "h": 44,
+          "right": 1440,
+          "bottom": 44
+        },
+        "drawingToolbar": {
+          "x": 0,
+          "y": 44,
+          "w": 48,
+          "h": 856,
+          "right": 48,
+          "bottom": 900
+        },
+        "dateRangeFooter": {
+          "x": 48,
+          "y": 836,
+          "w": 1028,
+          "h": 30,
+          "right": 1076,
+          "bottom": 866
+        },
+        "rightRail": {
+          "x": 1396,
+          "y": 44,
+          "w": 44,
+          "h": 856,
+          "right": 1440,
+          "bottom": 900
+        },
+        "rightPanel": {
+          "x": 1076,
+          "y": 44,
+          "w": 320,
+          "h": 856,
+          "right": 1396,
+          "bottom": 900
+        },
+        "bottomDrawer": {
+          "x": 48,
+          "y": 866,
+          "w": 1028,
+          "h": 34,
+          "right": 1076,
+          "bottom": 900
+        },
+        "mobileActionBar": null,
+        "mobileNavBar": null,
+        "main": {
+          "x": 48,
+          "y": 44,
+          "w": 1028,
+          "h": 792,
+          "right": 1076,
+          "bottom": 836
+        },
+        "plotWidthPct": 71.4,
+        "plotHeightPct": 88,
+        "canvases": [
+          {
+            "cssW": 956,
+            "cssH": 593,
+            "pxW": 956,
+            "pxH": 593,
+            "ratioX": 1,
+            "ratioY": 1
+          },
+          {
+            "cssW": 956,
+            "cssH": 593,
+            "pxW": 956,
+            "pxH": 593,
+            "ratioX": 1,
+            "ratioY": 1
+          },
+          {
+            "cssW": 956,
+            "cssH": 170,
+            "pxW": 956,
+            "pxH": 170,
+            "ratioX": 1,
+            "ratioY": 1
+          },
+          {
+            "cssW": 956,
+            "cssH": 170,
+            "pxW": 956,
+            "pxH": 170,
+            "ratioX": 1,
+            "ratioY": 1
+          }
+        ],
+        "savedView": {
+          "barSpacing": 8.89,
+          "rightOffset": 8
+        },
+        "tvLayout": {
+          "rightWidth": 320,
+          "rightCollapsed": false,
+          "bottomHeight": 260
+        },
+        "buttonsUnder28": []
+      },
+      "light": {
+        "vw": 1440,
+        "vh": 900,
+        "dpr": 1,
+        "isDark": false,
+        "overflowX": false,
+        "scrollW": 1440,
+        "clientW": 1440,
+        "topToolbar": {
+          "x": 0,
+          "y": 0,
+          "w": 1440,
+          "h": 44,
+          "right": 1440,
+          "bottom": 44
+        },
+        "drawingToolbar": {
+          "x": 0,
+          "y": 44,
+          "w": 48,
+          "h": 856,
+          "right": 48,
+          "bottom": 900
+        },
+        "dateRangeFooter": {
+          "x": 48,
+          "y": 836,
+          "w": 1028,
+          "h": 30,
+          "right": 1076,
+          "bottom": 866
+        },
+        "rightRail": {
+          "x": 1396,
+          "y": 44,
+          "w": 44,
+          "h": 856,
+          "right": 1440,
+          "bottom": 900
+        },
+        "rightPanel": {
+          "x": 1076,
+          "y": 44,
+          "w": 320,
+          "h": 856,
+          "right": 1396,
+          "bottom": 900
+        },
+        "bottomDrawer": {
+          "x": 48,
+          "y": 866,
+          "w": 1028,
+          "h": 34,
+          "right": 1076,
+          "bottom": 900
+        },
+        "mobileActionBar": null,
+        "mobileNavBar": null,
+        "main": {
+          "x": 48,
+          "y": 44,
+          "w": 1028,
+          "h": 792,
+          "right": 1076,
+          "bottom": 836
+        },
+        "plotWidthPct": 71.4,
+        "plotHeightPct": 88,
+        "canvases": [
+          {
+            "cssW": 956,
+            "cssH": 593,
+            "pxW": 956,
+            "pxH": 593,
+            "ratioX": 1,
+            "ratioY": 1
+          },
+          {
+            "cssW": 956,
+            "cssH": 593,
+            "pxW": 956,
+            "pxH": 593,
+            "ratioX": 1,
+            "ratioY": 1
+          },
+          {
+            "cssW": 956,
+            "cssH": 170,
+            "pxW": 956,
+            "pxH": 170,
+            "ratioX": 1,
+            "ratioY": 1
+          },
+          {
+            "cssW": 956,
+            "cssH": 170,
+            "pxW": 956,
+            "pxH": 170,
+            "ratioX": 1,
+            "ratioY": 1
+          }
+        ],
+        "savedView": {
+          "barSpacing": 8.89,
+          "rightOffset": 8
+        },
+        "tvLayout": {
+          "rightWidth": 320,
+          "rightCollapsed": false,
+          "bottomHeight": 260
+        },
+        "buttonsUnder28": []
+      },
+      "consoleErrors": [
+        "WebSocket connection to 'ws://127.0.0.1:24678/?token=v0KW3fNIz3Y-' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+        "[vite] failed to connect to websocket (Error: WebSocket closed without opened.). ",
+        "WebSocket connection to 'ws://127.0.0.1:24678/?token=v0KW3fNIz3Y-' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+        "[vite] failed to connect to websocket (Error: WebSocket closed without opened.). "
+      ],
+      "pageErrors": [
+        "WebSocket closed without opened.",
+        "WebSocket closed without opened."
+      ],
+      "interactive": {
+        "bottomOpen": {
+          "bottomDrawer": {
+            "x": 48,
+            "y": 640,
+            "w": 1028,
+            "h": 260,
+            "right": 1076,
+            "bottom": 900
+          },
+          "drawingToolbar": {
+            "x": 0,
+            "y": 44,
+            "w": 48,
+            "h": 856,
+            "right": 48,
+            "bottom": 900
+          },
+          "main": {
+            "x": 48,
+            "y": 44,
+            "w": 1028,
+            "h": 566,
+            "right": 1076,
+            "bottom": 610
+          },
+          "overlapsLeftRail": false,
+          "overlapsRightPanel": false
+        },
+        "resizeTest": {
+          "rightPanelBefore": 320,
+          "rightPanelAfter": 412,
+          "bottomDrawerBefore": 260,
+          "bottomDrawerAfter": 352,
+          "mainAfter": {
+            "x": 48,
+            "y": 44,
+            "w": 936,
+            "h": 474,
+            "right": 984,
+            "bottom": 518
+          },
+          "persistedTvLayout": {
+            "rightWidth": 412,
+            "rightCollapsed": false,
+            "bottomHeight": 352
+          },
+          "canvasOverlapsRight": false,
+          "canvasOverlapsBottom": false
+        },
+        "zoomPersistence": {
+          "before": {
+            "barSpacing": 8.89,
+            "rightOffset": 8
+          },
+          "afterZoom": {
+            "barSpacing": 15.749177289999999,
+            "rightOffset": -11.35127100000011
+          },
+          "afterReload": {
+            "barSpacing": 15.749177289999999,
+            "rightOffset": -11.35127100000011
+          },
+          "changedByZoom": true,
+          "persistedAcrossReload": true
+        },
+        "resetView1x1": {
+          "paneW1x1": 936,
+          "viewAfterReset1x1": {
+            "barSpacing": 8.04,
+            "rightOffset": 8
+          }
+        },
+        "multiChart2x2": {
+          "mainW": 936,
+          "mainH": 792,
+          "canvasCount": 16,
+          "uniqueCanvasBoxes": [
+            "48,44,394x284",
+            "48,329,394x81",
+            "517,44,408x284",
+            "517,329,408x81",
+            "48,441,394x284",
+            "48,726,394x81",
+            "517,441,400x284",
+            "517,726,400x81"
+          ],
+          "viewAfterReset2x2": {
+            "barSpacing": 7.41,
+            "rightOffset": 6
+          }
+        }
+      }
+    },
+    "tablet-1024": {
+      "name": "tablet-1024",
+      "width": 1024,
+      "height": 768,
+      "dpr": 1,
+      "dark": {
+        "vw": 1024,
+        "vh": 768,
+        "dpr": 1,
+        "isDark": true,
+        "overflowX": false,
+        "scrollW": 1024,
+        "clientW": 1024,
+        "topToolbar": {
+          "x": 0,
+          "y": 0,
+          "w": 1024,
+          "h": 44,
+          "right": 1024,
+          "bottom": 44
+        },
+        "drawingToolbar": {
+          "x": 0,
+          "y": 44,
+          "w": 48,
+          "h": 724,
+          "right": 48,
+          "bottom": 768
+        },
+        "dateRangeFooter": {
+          "x": 48,
+          "y": 704,
+          "w": 932,
+          "h": 30,
+          "right": 980,
+          "bottom": 734
+        },
+        "rightRail": {
+          "x": 980,
+          "y": 44,
+          "w": 44,
+          "h": 724,
+          "right": 1024,
+          "bottom": 768
+        },
+        "rightPanel": null,
+        "bottomDrawer": {
+          "x": 48,
+          "y": 734,
+          "w": 932,
+          "h": 34,
+          "right": 980,
+          "bottom": 768
+        },
+        "mobileActionBar": null,
+        "mobileNavBar": null,
+        "main": {
+          "x": 48,
+          "y": 44,
+          "w": 932,
+          "h": 660,
+          "right": 980,
+          "bottom": 704
+        },
+        "plotWidthPct": 91,
+        "plotHeightPct": 85.9,
+        "canvases": [
+          {
+            "cssW": 860,
+            "cssH": 491,
+            "pxW": 860,
+            "pxH": 491,
+            "ratioX": 1,
+            "ratioY": 1
+          },
+          {
+            "cssW": 860,
+            "cssH": 491,
+            "pxW": 860,
+            "pxH": 491,
+            "ratioX": 1,
+            "ratioY": 1
+          },
+          {
+            "cssW": 860,
+            "cssH": 140,
+            "pxW": 860,
+            "pxH": 140,
+            "ratioX": 1,
+            "ratioY": 1
+          },
+          {
+            "cssW": 860,
+            "cssH": 140,
+            "pxW": 860,
+            "pxH": 140,
+            "ratioX": 1,
+            "ratioY": 1
+          }
+        ],
+        "savedView": {
+          "barSpacing": 8,
+          "rightOffset": 8
+        },
+        "tvLayout": {
+          "rightWidth": 320,
+          "rightCollapsed": true,
+          "bottomHeight": 260
+        },
+        "buttonsUnder28": []
+      },
+      "light": {
+        "vw": 1024,
+        "vh": 768,
+        "dpr": 1,
+        "isDark": false,
+        "overflowX": false,
+        "scrollW": 1024,
+        "clientW": 1024,
+        "topToolbar": {
+          "x": 0,
+          "y": 0,
+          "w": 1024,
+          "h": 44,
+          "right": 1024,
+          "bottom": 44
+        },
+        "drawingToolbar": {
+          "x": 0,
+          "y": 44,
+          "w": 48,
+          "h": 724,
+          "right": 48,
+          "bottom": 768
+        },
+        "dateRangeFooter": {
+          "x": 48,
+          "y": 704,
+          "w": 932,
+          "h": 30,
+          "right": 980,
+          "bottom": 734
+        },
+        "rightRail": {
+          "x": 980,
+          "y": 44,
+          "w": 44,
+          "h": 724,
+          "right": 1024,
+          "bottom": 768
+        },
+        "rightPanel": null,
+        "bottomDrawer": {
+          "x": 48,
+          "y": 734,
+          "w": 932,
+          "h": 34,
+          "right": 980,
+          "bottom": 768
+        },
+        "mobileActionBar": null,
+        "mobileNavBar": null,
+        "main": {
+          "x": 48,
+          "y": 44,
+          "w": 932,
+          "h": 660,
+          "right": 980,
+          "bottom": 704
+        },
+        "plotWidthPct": 91,
+        "plotHeightPct": 85.9,
+        "canvases": [
+          {
+            "cssW": 860,
+            "cssH": 491,
+            "pxW": 860,
+            "pxH": 491,
+            "ratioX": 1,
+            "ratioY": 1
+          },
+          {
+            "cssW": 860,
+            "cssH": 491,
+            "pxW": 860,
+            "pxH": 491,
+            "ratioX": 1,
+            "ratioY": 1
+          },
+          {
+            "cssW": 860,
+            "cssH": 140,
+            "pxW": 860,
+            "pxH": 140,
+            "ratioX": 1,
+            "ratioY": 1
+          },
+          {
+            "cssW": 860,
+            "cssH": 140,
+            "pxW": 860,
+            "pxH": 140,
+            "ratioX": 1,
+            "ratioY": 1
+          }
+        ],
+        "savedView": {
+          "barSpacing": 8,
+          "rightOffset": 8
+        },
+        "tvLayout": {
+          "rightWidth": 320,
+          "rightCollapsed": true,
+          "bottomHeight": 260
+        },
+        "buttonsUnder28": []
+      },
+      "consoleErrors": [
+        "WebSocket connection to 'ws://127.0.0.1:24678/?token=v0KW3fNIz3Y-' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+        "[vite] failed to connect to websocket (Error: WebSocket closed without opened.). ",
+        "WebSocket connection to 'ws://127.0.0.1:24678/?token=v0KW3fNIz3Y-' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+        "[vite] failed to connect to websocket (Error: WebSocket closed without opened.). "
+      ],
+      "pageErrors": [
+        "WebSocket closed without opened.",
+        "WebSocket closed without opened."
+      ],
+      "interactive": {}
+    },
+    "tablet-768": {
+      "name": "tablet-768",
+      "width": 768,
+      "height": 1024,
+      "dpr": 1,
+      "dark": {
+        "vw": 768,
+        "vh": 1024,
+        "dpr": 1,
+        "isDark": true,
+        "overflowX": false,
+        "scrollW": 768,
+        "clientW": 768,
+        "topToolbar": {
+          "x": 0,
+          "y": 0,
+          "w": 768,
+          "h": 44,
+          "right": 768,
+          "bottom": 44
+        },
+        "drawingToolbar": {
+          "x": 0,
+          "y": 44,
+          "w": 44,
+          "h": 980,
+          "right": 44,
+          "bottom": 1024
+        },
+        "dateRangeFooter": {
+          "x": 44,
+          "y": 960,
+          "w": 680,
+          "h": 30,
+          "right": 724,
+          "bottom": 990
+        },
+        "rightRail": {
+          "x": 724,
+          "y": 44,
+          "w": 44,
+          "h": 980,
+          "right": 768,
+          "bottom": 1024
+        },
+        "rightPanel": null,
+        "bottomDrawer": {
+          "x": 44,
+          "y": 990,
+          "w": 680,
+          "h": 34,
+          "right": 724,
+          "bottom": 1024
+        },
+        "mobileActionBar": null,
+        "mobileNavBar": null,
+        "main": {
+          "x": 44,
+          "y": 44,
+          "w": 680,
+          "h": 916,
+          "right": 724,
+          "bottom": 960
+        },
+        "plotWidthPct": 88.5,
+        "plotHeightPct": 89.5,
+        "canvases": [
+          {
+            "cssW": 608,
+            "cssH": 690,
+            "pxW": 608,
+            "pxH": 690,
+            "ratioX": 1,
+            "ratioY": 1
+          },
+          {
+            "cssW": 608,
+            "cssH": 690,
+            "pxW": 608,
+            "pxH": 690,
+            "ratioX": 1,
+            "ratioY": 1
+          },
+          {
+            "cssW": 608,
+            "cssH": 197,
+            "pxW": 608,
+            "pxH": 197,
+            "ratioX": 1,
+            "ratioY": 1
+          },
+          {
+            "cssW": 608,
+            "cssH": 197,
+            "pxW": 608,
+            "pxH": 197,
+            "ratioX": 1,
+            "ratioY": 1
+          }
+        ],
+        "savedView": {
+          "barSpacing": 7.65,
+          "rightOffset": 8
+        },
+        "tvLayout": {
+          "rightWidth": 320,
+          "rightCollapsed": true,
+          "bottomHeight": 260
+        },
+        "buttonsUnder28": []
+      },
+      "light": {
+        "vw": 768,
+        "vh": 1024,
+        "dpr": 1,
+        "isDark": false,
+        "overflowX": false,
+        "scrollW": 768,
+        "clientW": 768,
+        "topToolbar": {
+          "x": 0,
+          "y": 0,
+          "w": 768,
+          "h": 44,
+          "right": 768,
+          "bottom": 44
+        },
+        "drawingToolbar": {
+          "x": 0,
+          "y": 44,
+          "w": 44,
+          "h": 980,
+          "right": 44,
+          "bottom": 1024
+        },
+        "dateRangeFooter": {
+          "x": 44,
+          "y": 960,
+          "w": 680,
+          "h": 30,
+          "right": 724,
+          "bottom": 990
+        },
+        "rightRail": {
+          "x": 724,
+          "y": 44,
+          "w": 44,
+          "h": 980,
+          "right": 768,
+          "bottom": 1024
+        },
+        "rightPanel": null,
+        "bottomDrawer": {
+          "x": 44,
+          "y": 990,
+          "w": 680,
+          "h": 34,
+          "right": 724,
+          "bottom": 1024
+        },
+        "mobileActionBar": null,
+        "mobileNavBar": null,
+        "main": {
+          "x": 44,
+          "y": 44,
+          "w": 680,
+          "h": 916,
+          "right": 724,
+          "bottom": 960
+        },
+        "plotWidthPct": 88.5,
+        "plotHeightPct": 89.5,
+        "canvases": [
+          {
+            "cssW": 608,
+            "cssH": 690,
+            "pxW": 608,
+            "pxH": 690,
+            "ratioX": 1,
+            "ratioY": 1
+          },
+          {
+            "cssW": 608,
+            "cssH": 690,
+            "pxW": 608,
+            "pxH": 690,
+            "ratioX": 1,
+            "ratioY": 1
+          },
+          {
+            "cssW": 608,
+            "cssH": 197,
+            "pxW": 608,
+            "pxH": 197,
+            "ratioX": 1,
+            "ratioY": 1
+          },
+          {
+            "cssW": 608,
+            "cssH": 197,
+            "pxW": 608,
+            "pxH": 197,
+            "ratioX": 1,
+            "ratioY": 1
+          }
+        ],
+        "savedView": {
+          "barSpacing": 7.65,
+          "rightOffset": 8
+        },
+        "tvLayout": {
+          "rightWidth": 320,
+          "rightCollapsed": true,
+          "bottomHeight": 260
+        },
+        "buttonsUnder28": []
+      },
+      "consoleErrors": [
+        "WebSocket connection to 'ws://127.0.0.1:24678/?token=v0KW3fNIz3Y-' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+        "[vite] failed to connect to websocket (Error: WebSocket closed without opened.). ",
+        "WebSocket connection to 'ws://127.0.0.1:24678/?token=v0KW3fNIz3Y-' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+        "[vite] failed to connect to websocket (Error: WebSocket closed without opened.). "
+      ],
+      "pageErrors": [
+        "WebSocket closed without opened.",
+        "WebSocket closed without opened."
+      ],
+      "interactive": {
+        "tabletSlideOver": {
+          "mainWidthBefore": 680,
+          "mainWidthAfter": 680,
+          "rightPanel": {
+            "x": 404,
+            "y": 44,
+            "w": 320,
+            "h": 980,
+            "right": 724,
+            "bottom": 1024
+          },
+          "chartNotSqueezed": true
+        }
+      }
+    },
+    "mobile-390": {
+      "name": "mobile-390",
+      "width": 390,
+      "height": 844,
+      "dpr": 2,
+      "dark": {
+        "vw": 390,
+        "vh": 844,
+        "dpr": 2,
+        "isDark": true,
+        "overflowX": false,
+        "scrollW": 390,
+        "clientW": 390,
+        "topToolbar": null,
+        "drawingToolbar": null,
+        "dateRangeFooter": null,
+        "rightRail": null,
+        "rightPanel": null,
+        "bottomDrawer": null,
+        "mobileActionBar": {
+          "x": 0,
+          "y": 745,
+          "w": 390,
+          "h": 48,
+          "right": 390,
+          "bottom": 793
+        },
+        "mobileNavBar": {
+          "x": 0,
+          "y": 793,
+          "w": 390,
+          "h": 51,
+          "right": 390,
+          "bottom": 844
+        },
+        "main": {
+          "x": 0,
+          "y": 0,
+          "w": 390,
+          "h": 745,
+          "right": 390,
+          "bottom": 745
+        },
+        "plotWidthPct": 100,
+        "plotHeightPct": 88.3,
+        "canvases": [
+          {
+            "cssW": 318,
+            "cssH": 556,
+            "pxW": 318,
+            "pxH": 556,
+            "ratioX": 1,
+            "ratioY": 1
+          },
+          {
+            "cssW": 318,
+            "cssH": 556,
+            "pxW": 318,
+            "pxH": 556,
+            "ratioX": 1,
+            "ratioY": 1
+          },
+          {
+            "cssW": 318,
+            "cssH": 159,
+            "pxW": 318,
+            "pxH": 159,
+            "ratioX": 1,
+            "ratioY": 1
+          },
+          {
+            "cssW": 318,
+            "cssH": 159,
+            "pxW": 318,
+            "pxH": 159,
+            "ratioX": 1,
+            "ratioY": 1
+          }
+        ],
+        "savedView": {
+          "barSpacing": 5.96,
+          "rightOffset": 6
+        },
+        "tvLayout": {
+          "rightWidth": 320,
+          "rightCollapsed": true,
+          "bottomHeight": 260
+        },
+        "buttonsUnder28": []
+      },
+      "light": {
+        "vw": 390,
+        "vh": 844,
+        "dpr": 2,
+        "isDark": true,
+        "overflowX": false,
+        "scrollW": 390,
+        "clientW": 390,
+        "topToolbar": null,
+        "drawingToolbar": null,
+        "dateRangeFooter": null,
+        "rightRail": null,
+        "rightPanel": null,
+        "bottomDrawer": null,
+        "mobileActionBar": {
+          "x": 0,
+          "y": 745,
+          "w": 390,
+          "h": 48,
+          "right": 390,
+          "bottom": 793
+        },
+        "mobileNavBar": {
+          "x": 0,
+          "y": 793,
+          "w": 390,
+          "h": 51,
+          "right": 390,
+          "bottom": 844
+        },
+        "main": {
+          "x": 0,
+          "y": 0,
+          "w": 390,
+          "h": 745,
+          "right": 390,
+          "bottom": 745
+        },
+        "plotWidthPct": 100,
+        "plotHeightPct": 88.3,
+        "canvases": [
+          {
+            "cssW": 318,
+            "cssH": 556,
+            "pxW": 318,
+            "pxH": 556,
+            "ratioX": 1,
+            "ratioY": 1
+          },
+          {
+            "cssW": 318,
+            "cssH": 556,
+            "pxW": 318,
+            "pxH": 556,
+            "ratioX": 1,
+            "ratioY": 1
+          },
+          {
+            "cssW": 318,
+            "cssH": 159,
+            "pxW": 318,
+            "pxH": 159,
+            "ratioX": 1,
+            "ratioY": 1
+          },
+          {
+            "cssW": 318,
+            "cssH": 159,
+            "pxW": 318,
+            "pxH": 159,
+            "ratioX": 1,
+            "ratioY": 1
+          }
+        ],
+        "savedView": {
+          "barSpacing": 5.96,
+          "rightOffset": 6
+        },
+        "tvLayout": {
+          "rightWidth": 320,
+          "rightCollapsed": true,
+          "bottomHeight": 260
+        },
+        "buttonsUnder28": []
+      },
+      "consoleErrors": [
+        "WebSocket connection to 'ws://127.0.0.1:24678/?token=v0KW3fNIz3Y-' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+        "[vite] failed to connect to websocket (Error: WebSocket closed without opened.). ",
+        "WebSocket connection to 'ws://127.0.0.1:24678/?token=v0KW3fNIz3Y-' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+        "[vite] failed to connect to websocket (Error: WebSocket closed without opened.). ",
+        "WebSocket connection to 'ws://127.0.0.1:24678/?token=v0KW3fNIz3Y-' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+        "[vite] failed to connect to websocket (Error: WebSocket closed without opened.). "
+      ],
+      "pageErrors": [
+        "WebSocket closed without opened.",
+        "WebSocket closed without opened.",
+        "WebSocket closed without opened."
+      ],
+      "interactive": {}
+    },
+    "mobile-430": {
+      "name": "mobile-430",
+      "width": 430,
+      "height": 932,
+      "dpr": 2,
+      "dark": {
+        "vw": 430,
+        "vh": 932,
+        "dpr": 2,
+        "isDark": true,
+        "overflowX": false,
+        "scrollW": 430,
+        "clientW": 430,
+        "topToolbar": null,
+        "drawingToolbar": null,
+        "dateRangeFooter": null,
+        "rightRail": null,
+        "rightPanel": null,
+        "bottomDrawer": null,
+        "mobileActionBar": {
+          "x": 0,
+          "y": 833,
+          "w": 430,
+          "h": 48,
+          "right": 430,
+          "bottom": 881
+        },
+        "mobileNavBar": {
+          "x": 0,
+          "y": 881,
+          "w": 430,
+          "h": 51,
+          "right": 430,
+          "bottom": 932
+        },
+        "main": {
+          "x": 0,
+          "y": 0,
+          "w": 430,
+          "h": 833,
+          "right": 430,
+          "bottom": 833
+        },
+        "plotWidthPct": 100,
+        "plotHeightPct": 89.4,
+        "canvases": [
+          {
+            "cssW": 358,
+            "cssH": 625,
+            "pxW": 358,
+            "pxH": 625,
+            "ratioX": 1,
+            "ratioY": 1
+          },
+          {
+            "cssW": 358,
+            "cssH": 625,
+            "pxW": 358,
+            "pxH": 625,
+            "ratioX": 1,
+            "ratioY": 1
+          },
+          {
+            "cssW": 358,
+            "cssH": 179,
+            "pxW": 358,
+            "pxH": 178,
+            "ratioX": 1,
+            "ratioY": 1
+          },
+          {
+            "cssW": 358,
+            "cssH": 179,
+            "pxW": 358,
+            "pxH": 178,
+            "ratioX": 1,
+            "ratioY": 1
+          }
+        ],
+        "savedView": {
+          "barSpacing": 6.7,
+          "rightOffset": 6
+        },
+        "tvLayout": {
+          "rightWidth": 320,
+          "rightCollapsed": true,
+          "bottomHeight": 260
+        },
+        "buttonsUnder28": []
+      },
+      "light": {
+        "vw": 430,
+        "vh": 932,
+        "dpr": 2,
+        "isDark": true,
+        "overflowX": false,
+        "scrollW": 430,
+        "clientW": 430,
+        "topToolbar": null,
+        "drawingToolbar": null,
+        "dateRangeFooter": null,
+        "rightRail": null,
+        "rightPanel": null,
+        "bottomDrawer": null,
+        "mobileActionBar": {
+          "x": 0,
+          "y": 833,
+          "w": 430,
+          "h": 48,
+          "right": 430,
+          "bottom": 881
+        },
+        "mobileNavBar": {
+          "x": 0,
+          "y": 881,
+          "w": 430,
+          "h": 51,
+          "right": 430,
+          "bottom": 932
+        },
+        "main": {
+          "x": 0,
+          "y": 0,
+          "w": 430,
+          "h": 833,
+          "right": 430,
+          "bottom": 833
+        },
+        "plotWidthPct": 100,
+        "plotHeightPct": 89.4,
+        "canvases": [
+          {
+            "cssW": 358,
+            "cssH": 625,
+            "pxW": 358,
+            "pxH": 625,
+            "ratioX": 1,
+            "ratioY": 1
+          },
+          {
+            "cssW": 358,
+            "cssH": 625,
+            "pxW": 358,
+            "pxH": 625,
+            "ratioX": 1,
+            "ratioY": 1
+          },
+          {
+            "cssW": 358,
+            "cssH": 179,
+            "pxW": 358,
+            "pxH": 178,
+            "ratioX": 1,
+            "ratioY": 1
+          },
+          {
+            "cssW": 358,
+            "cssH": 179,
+            "pxW": 358,
+            "pxH": 178,
+            "ratioX": 1,
+            "ratioY": 1
+          }
+        ],
+        "savedView": {
+          "barSpacing": 6.7,
+          "rightOffset": 6
+        },
+        "tvLayout": {
+          "rightWidth": 320,
+          "rightCollapsed": true,
+          "bottomHeight": 260
+        },
+        "buttonsUnder28": []
+      },
+      "consoleErrors": [
+        "WebSocket connection to 'ws://127.0.0.1:24678/?token=v0KW3fNIz3Y-' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+        "[vite] failed to connect to websocket (Error: WebSocket closed without opened.). ",
+        "WebSocket connection to 'ws://127.0.0.1:24678/?token=v0KW3fNIz3Y-' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+        "[vite] failed to connect to websocket (Error: WebSocket closed without opened.). ",
+        "WebSocket connection to 'ws://127.0.0.1:24678/?token=v0KW3fNIz3Y-' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+        "[vite] failed to connect to websocket (Error: WebSocket closed without opened.). "
+      ],
+      "pageErrors": [
+        "WebSocket closed without opened.",
+        "WebSocket closed without opened.",
+        "WebSocket closed without opened."
+      ],
+      "interactive": {}
+    }
+  }
+}

@@ -45,7 +45,7 @@ export const FloatingFavoritesBar: React.FC<FloatingFavoritesBarProps> = ({
         maxWidth: 'calc(100% - 8px)',
       }}
       data-testid="favorites-bar"
-      className="glass no-scrollbar absolute z-30 flex items-center gap-0.5 overflow-x-auto px-1.5 py-1 rounded-full border border-line/70 shadow-sm select-none touch-none"
+      className="no-scrollbar absolute z-30 flex items-center gap-0.5 overflow-x-auto px-1 py-1 rounded-md bg-elevated border border-line shadow-float select-none touch-none"
     >
       <div
         onPointerDown={(e) => {

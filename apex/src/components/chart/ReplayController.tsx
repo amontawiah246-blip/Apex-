@@ -49,10 +49,10 @@ export const ReplayController: React.FC<ReplayControllerProps> = ({
 
   if (!replay.active) return null;
 
-  const btn = 'grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink active:bg-fill hover:bg-fill disabled:opacity-35 min-[600px]:h-9 min-[600px]:w-9';
-  const pill = 'h-9 shrink-0 rounded-full px-2.5 text-[13px] font-semibold font-mono-tabular text-ink active:bg-fill hover:bg-fill';
-  const pop = 'absolute bottom-[calc(100%+10px)] z-10 min-w-[150px] rounded-2xl bg-elevated p-1.5 shadow-float';
-  const item = 'flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left text-[14px] text-ink active:bg-fill hover:bg-fill disabled:opacity-40';
+  const btn = 'grid h-9 w-9 shrink-0 place-items-center rounded text-ink active:bg-fill hover:bg-fill disabled:opacity-35 min-[600px]:h-8 min-[600px]:w-8';
+  const pill = 'h-8 shrink-0 rounded px-2 text-[12.5px] font-semibold font-mono-tabular text-ink active:bg-fill hover:bg-fill';
+  const pop = 'absolute bottom-[calc(100%+8px)] z-10 min-w-[150px] rounded-md bg-elevated border border-line p-1 shadow-float';
+  const item = 'flex w-full items-center justify-between gap-3 rounded px-2.5 py-2 text-left text-[13px] text-ink active:bg-fill hover:bg-fill disabled:opacity-40';
   const picking = replay.pickingStart;
   const lower = replay.useLowerTimeframe && intrabarOk;
 
@@ -60,16 +60,16 @@ export const ReplayController: React.FC<ReplayControllerProps> = ({
     <div
       ref={root}
       data-testid="replay-bar"
-      className="ui-replay glass relative z-40 flex select-none flex-col gap-0.5 rounded-[22px] px-2 py-1.5 text-ink max-[599px]:mx-2.5 max-[599px]:mt-1.5 max-[599px]:mb-[max(0.5rem,env(safe-area-inset-bottom))] max-[599px]:shrink-0 min-[600px]:fixed min-[600px]:bottom-12 min-[600px]:left-1/2 min-[600px]:-translate-x-1/2 min-[600px]:min-w-[430px]"
+      className="ui-replay relative z-40 flex select-none flex-col gap-0.5 border border-line bg-elevated px-2 py-1.5 text-ink shadow-float max-[599px]:border-x-0 max-[599px]:border-b-0 max-[599px]:shrink-0 max-[599px]:pb-[max(0.5rem,env(safe-area-inset-bottom))] min-[600px]:fixed min-[600px]:bottom-[74px] min-[600px]:left-1/2 min-[600px]:-translate-x-1/2 min-[600px]:rounded-md min-[600px]:min-w-[430px]"
     >
       <div className="flex items-center gap-2 px-1">
-        <span className="whitespace-nowrap rounded-full bg-accent px-2.5 py-1 text-[10px] font-bold tracking-wide text-white">{picking ? 'SELECT BAR' : 'REPLAY'}</span>
+        <span className="whitespace-nowrap rounded bg-accent px-2 py-0.5 text-[10px] font-bold tracking-wide text-white">{picking ? 'SELECT BAR' : 'REPLAY'}</span>
         {picking ? (
           <span className="truncate text-[11px] text-ink-2">Drag the chart to look back. Drag the blue line, then tap to start.</span>
         ) : replay.cutoffTime ? (
           <span className="truncate text-[11px] font-mono-tabular text-ink-2">{formatFullTimestamp(replay.cutoffTime, timezone)}</span>
         ) : null}
-        <span className="ml-auto whitespace-nowrap rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold font-mono-tabular text-amber-600 dark:text-amber-400">
+        <span className="ml-auto whitespace-nowrap rounded bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-semibold font-mono-tabular text-amber-600 dark:text-amber-400">
           {formatCurrency(replayEquity)}
         </span>
       </div>

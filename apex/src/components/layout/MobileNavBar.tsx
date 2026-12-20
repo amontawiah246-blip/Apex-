@@ -28,7 +28,10 @@ const ITEMS: {
 
 export const MobileNavBar: React.FC<MobileNavBarProps> = ({ activeTab, onChangeTab }) => {
   return (
-    <nav className="glass relative min-[600px]:hidden shrink-0 mx-2.5 mt-1.5 mb-[max(0.5rem,env(safe-area-inset-bottom))] h-[58px] rounded-full p-1 grid grid-cols-5 items-stretch z-30 select-none">
+    <nav
+      data-testid="mobile-nav-bar"
+      className="min-[600px]:hidden shrink-0 w-full border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] grid grid-cols-5 items-stretch z-30 select-none"
+    >
       {ITEMS.map((item) => {
         const Icon = item.icon;
         const active = activeTab === item.id;
@@ -38,14 +41,16 @@ export const MobileNavBar: React.FC<MobileNavBarProps> = ({ activeTab, onChangeT
             type="button"
             onClick={() => onChangeTab(item.id)}
             aria-current={active ? 'page' : undefined}
-            className={`flex flex-col items-center justify-center gap-0.5 rounded-full transition-colors ${
+            className={`min-h-[50px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
               active
-                ? 'text-accent bg-fill'
+                ? 'text-accent'
                 : 'text-ink-2 active:text-ink'
             }`}
           >
-            <Icon className="w-5 h-5" />
-            <span className="text-[10.5px] font-semibold leading-none">{item.label}</span>
+            <Icon className="w-[19px] h-[19px]" />
+            <span className={`text-[10.5px] leading-none ${active ? 'font-semibold' : 'font-medium'}`}>
+              {item.label}
+            </span>
           </button>
         );
       })}
